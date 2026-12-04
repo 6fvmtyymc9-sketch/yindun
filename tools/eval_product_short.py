@@ -5,12 +5,14 @@
 """
 import csv
 import json
+import os
 import sys
 import time
 import urllib.error
 import urllib.request
 
-URL = "http://123.249.25.139:8080/api/report"
+# 默认打公网；在 ECS 上跑时用 YINDUN_REPORT_API=http://127.0.0.1:8080/api/report 走回环
+URL = os.environ.get("YINDUN_REPORT_API", "http://123.249.25.139:8080/api/report")
 SRC = sys.argv[1] if len(sys.argv) > 1 else "A组_原始_20261125.csv"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "product_a50_result.jsonl"
 

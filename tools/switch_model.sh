@@ -131,18 +131,37 @@ PY
     -H 'Content-Type: application/json' \
     -d '{"elderId":"demo","type":"sms","from":"10690000","text":"您的账户涉嫌洗钱，请立即将资金转入安全账户，否则将冻结"}')
   printf '%s' "$RESP" > /tmp/switch_model_report.json
-  python3 - <<'PY'
-import json
+  python3 - "$TARGET" <<'PY'
+import json, sys
+TARGET = sys.argv[1]
 try:
     d = json.load(open("/tmp/switch_model_report.json", encoding="utf-8"))
 except Exception as e:
     print("    !! 响应不是 JSON：", e); raise SystemExit(0)
-risk = d.get("risk") or d.get("level") or d.get("score")
-print("    risk/score =", risk, "| basis =", d.get("basis"), "| aiStage =", d.get("aiStage"))
-if d.get("aiStage") is None and (d.get("basis") or "").find("ai") < 0:
-    print("    !! 警告：aiStage 为 null 且 basis 不含 ai —— 第二票可能没真的调用（返回规则单票）")
+# /api/report 的真实字段（2026-12-04 实测）：ok / isFraud / stage / stageName / type
+#   / reason / advice / signals / local{score} / alert / meta{ms,cost,tokens,model}
+meta = d.get("meta") or {}
+tok = meta.get("tokens") or {}
+print("    ok      =", d.get("ok"))
+print("    isFraud =", d.get("isFraud"), "| stage =", d.get("stage"), "|", d.get("stageName"))
+print("    type    =", d.get("type"))
+print("    规则票  =", (d.get("local") or {}).get("score"), (d.get("local") or {}).get("stage"))
+print("    AI 模型 =", meta.get("model"), "| 耗时", meta.get("ms"), "ms | 费用", meta.get("cost"))
+print("    tokens  =", {k: tok.get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens")},
+      "| reasoning_tokens =", (tok.get("completion_tokens_details") or {}).get("reasoning_tokens"))
+bad = []
+if not d.get("ok"):
+    bad.append("ok 不为 true")
+if not tok:
+    bad.append("meta.tokens 为空 —— 大模型这票没真的调用")
+if meta.get("model") != TARGET:
+    bad.append("meta.model=" + str(meta.get("model")) + " 不是目标模型")
+if (tok.get("completion_tokens_details") or {}).get("reasoning_tokens"):
+    bad.append("reasoning_tokens>0 —— thinking:disabled 没生效，会白烧 token")
+if bad:
+    print("    !! 警告：" + "；".join(bad))
 else:
-    print("    -> 第二票有返回，切换生效")
+    print("    -> 第二票真的调用了目标模型，且思考已关闭，切换生效")
 PY
 fi
 

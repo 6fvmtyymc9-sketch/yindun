@@ -99,12 +99,16 @@ python3 product_run_ecs.py              # 跑，断点续跑，约 35 分钟
 
 ## 八、App 端核对（模拟器）
 
-- APK：`app/Yindun.apk`，48M，md5 `23eed5fd88572da30eb475e28d5f777f`
-- dex 内确认为 `deepseek-v4.1-flash-1017`（`grep -a` 直接搜二进制）
+- APK：`app/Yindun.apk`，48M，md5 `7b5e025684fca7c3d2867e857a4551dc`
+- `aapt2 dump badging`：`versionCode='4' versionName='1.0.0-1017'`
+- dex 内确认为 `deepseek-v4.1-flash-1017`（`grep -a` 直接搜二进制，全包只有这一个模型名）
 - 模拟器 yindun30 卸载重装 + 清数据 + 走完初始化向导 → 主界面正常
 - 发一条「您的账户涉嫌洗钱…转入安全账户」→ **底部弹出「疑似诈骗短信 / 别按短信里说的做，先问问家里人」**
 - 服务端 `health.model = deepseek-v4.1-flash-1017`，闭环成立
 - 截图：`docs/img/demo/emu_1017_main_20261204.png`、`emu_1017_sms_warn_20261204.png`
 
-⚠️ **真机装包会报 `INSTALL_FAILED_VERSION_DOWNGRADE`**（新包 versionCode 比线上低）。
-解决：先卸载旧版再装（会清掉旧设置），或用 `adb install -d` 允许降级。
+**版本号已修**（21:50 那版 `versionCode=1`，真机覆盖安装会报 `INSTALL_FAILED_VERSION_DOWNGRADE`）：
+`AndroidManifest.xml` 与 `build.gradle` 同步升到 `versionCode 4 / versionName 1.0.0-1017`。
+模拟器实测从 `versionCode=1` **直接覆盖安装成功**，装完发诈骗短信仍正常弹预警 → 真机不必先卸载。
+
+（`setModel()` 全仓库无调用点，App 不会把旧模型名写进 SharedPreferences，所以覆盖安装不会残留旧配置。）

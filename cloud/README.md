@@ -84,7 +84,7 @@ node src/server.js
 # 华为云 MaaS（OpenAI 兼容接口）
 MAAS_URL=https://api.modelarts-maas.com/v2/chat/completions
 MAAS_KEY=你的API Key
-MAAS_MODEL=deepseek-v4.1-flash
+MAAS_MODEL=deepseek-v4.1-flash-1017
 MAAS_TIMEOUT=20000
 
 # Redis（华为云 DCS）

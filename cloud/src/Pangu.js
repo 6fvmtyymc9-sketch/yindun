@@ -67,7 +67,7 @@ class Pangu {
     // this.priceFallback=true 时，健康检查/答辩页应标注"按 DeepSeek 单价估算"。
     // 换模型后需按官方文档补一行单价再对外引用成本数字。
     this.priceFallback = !Object.prototype.hasOwnProperty.call(PRICE, (this.model || '').toLowerCase());
-    const p = PRICE[(this.model || '').toLowerCase()] || PRICE['deepseek-v4.1-flash'];
+    const p = PRICE[(this.model || '').toLowerCase()] || PRICE[DEFAULT_MODEL] || { in: 2.0, out: 8.0, cachedIn: 0.04 };
     const half = isOffPeak(at) ? 0.5 : 1;
     const pin = Number(usage.prompt_tokens || 0);
     const pout = Number(usage.completion_tokens || 0);

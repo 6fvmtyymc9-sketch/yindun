@@ -31,7 +31,7 @@ const SYS = [
 async function ask(text) {
   const url = process.env.MAAS_URL;
   const key = process.env.MAAS_KEY;
-  const model = process.env.MAAS_MODEL || 'deepseek-v4.1-flash';
+  const model = process.env.MAAS_MODEL || 'deepseek-v4.1-flash-1017';
   if (!url || !key) throw new Error('缺 MAAS_URL / MAAS_KEY');
 
   const t0 = Date.now();

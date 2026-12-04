@@ -47,8 +47,11 @@ android {
         // buildStamp()。这里把冻结版本号写进来，系统层面也能对上。
         // versionCode 必须递增才能覆盖安装（同签名），故 1 → 2 → 3。
         // 【2026-11-21 再升】修掉"连发合并通知整条跳过"导致的漏报，rc1 → rc2。
-        versionCode 3
-        versionName "1.0.0-rc2"
+        // 【2026-12-04 再升】云端第二票换 deepseek-v4.1-flash-1017（旧模型已下架）。
+        // 注意：AndroidManifest.xml 里也有一份 versionCode，build2.sh 走的是清单那份，
+        // 两处必须同步，否则 gradle 包与 build2.sh 包互相覆盖不上。
+        versionCode 4
+        versionName "1.0.0-1017"
     }
 
     // 关键：把 Gradle 的默认目录映射回现有结构

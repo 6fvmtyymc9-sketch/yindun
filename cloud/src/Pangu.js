@@ -33,6 +33,7 @@ const DEFAULT_MODEL = 'deepseek-v4.1-flash-1017';
  * 来源：huaweicloud.com/notice/20260920171230199.html
  */
 const PRICE = {
+  // ⚠️ 历史条目：旧名已于 2026-12-04 从 MaaS 全区域下架（ModelArts.81009），仅留作核对 12 月前账单用，不要填入 MAAS_MODEL。
   'deepseek-v4.1-flash': { in: 2.0, out: 8.0, cachedIn: 0.2 },
   // 【2026-12-04】1017 是旧版重新上架的版本化实例（控制台显示 "20261017"）。
   // 单价已于 12-04 从控制台模型广场卡片逐项核对：高峰时段 输入 ¥2.00 / 输出 ¥8.00 / 缓存命中 ¥0.04（每百万 tokens）。

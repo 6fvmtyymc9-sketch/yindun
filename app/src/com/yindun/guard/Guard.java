@@ -569,7 +569,7 @@ public class Guard {
             TipBar.hide();      // 红屏上来，轻提醒让位
             Shield.show(ctx, buildShieldTitle(r), callNumber);
 
-            // ---------- 4. 请华为云盘古补一句"人话"----------
+            // ---------- 4. 请华为云大模型补一句"人话"----------
             // 注意是异步的：通知已经发出去了，这句话晚 1~3 秒到，
             // 到了就贴在子女端那张卡上。没到也不影响什么。
             aiExplain(r);
@@ -665,7 +665,7 @@ public class Guard {
     }
 
     // ==========================================================
-    //  三·五、华为云盘古：给子女补一句人话
+    //  三·五、华为云大模型：给子女补一句人话
     // ==========================================================
     /**
      * 把"陌生号 + 18 分钟 + 打开银行 + 收到验证码"这堆专业事件，
@@ -696,17 +696,17 @@ public class Guard {
         }
 
         final String events = Pangu.eventsOf(st, r.why);
-        Log.i(TAG, "请盘古解释：" + events);
+        Log.i(TAG, "请大模型解释：" + events);
 
         Pangu.explain(ctx, events, new Pangu.Callback() {
             @Override
             public void ok(String text) {
-                Log.i(TAG, "盘古说：" + text);
+                Log.i(TAG, "大模型说：" + text);
                 EventBus.pushAI("explain", text, true);
             }
             @Override
             public void fail(String reason) {
-                Log.w(TAG, "盘古解释失败：" + reason);
+                Log.w(TAG, "大模型解释失败：" + reason);
                 EventBus.pushAI("explain", reason, false);
             }
         });

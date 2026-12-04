@@ -1,13 +1,14 @@
 'use strict';
 /**
  * ============================================================================
- *  Pangu.js —— 华为云 MaaS 盘古大模型调用
+ *  Pangu.js —— 华为云 MaaS 大模型调用
+ *  （文件名 Pangu 是历史遗留：早期考虑过盘古，实际调用的是 DeepSeek）
  * ----------------------------------------------------------------------------
  *  定位：第二层，只在本地规则"拿不准"的时候介入。
  *
  *  【架构铁律，别改】
  *    L1 本地规则  → 毫秒级、离线、决定盖不盖屏
- *    L2 盘古模型  → 秒级、需联网、只做灰区复审 + 人话摘要，失败静默跳过
+ *    L2 大模型     → 秒级、需联网、只做灰区复审 + 人话摘要，失败静默跳过
  *
  *    如果把"盖不盖屏"交给模型，网差就多等 1~3 秒，没网就整个失效，
  *    而那一刻钱正在动。这条不能妥协。
@@ -57,6 +58,10 @@ class Pangu {
   /** 按 token 用量与当前时段估算费用（元） */
   costOf(usage, at = new Date()) {
     if (!usage) return 0;
+    // 【2026-12-04】PRICE 里没有的模型会退化用 DeepSeek 单价，金额会失真。
+    // this.priceFallback=true 时，健康检查/答辩页应标注"按 DeepSeek 单价估算"。
+    // 换模型后需按官方文档补一行单价再对外引用成本数字。
+    this.priceFallback = !Object.prototype.hasOwnProperty.call(PRICE, (this.model || '').toLowerCase());
     const p = PRICE[(this.model || '').toLowerCase()] || PRICE['deepseek-v4.1-flash'];
     const half = isOffPeak(at) ? 0.5 : 1;
     const pin = Number(usage.prompt_tokens || 0);
@@ -125,9 +130,12 @@ class Pangu {
     };
     const m = (this.model || '').toLowerCase();
     if (m.includes('pangu')) {
+      // 【2026-12-04 修】原来只改局部变量 messages，body.messages 指向旧数组，
+      // /no_think 从未真正发出。必须写回 body 才生效。
       messages = messages.map(x =>
         x.role === 'system' ? { ...x, content: x.content + '\n/no_think' } : x
       );
+      body.messages = messages;
     } else if (m.includes('glm') || m.includes('deepseek')) {
       body.thinking = { type: 'disabled' };
     }

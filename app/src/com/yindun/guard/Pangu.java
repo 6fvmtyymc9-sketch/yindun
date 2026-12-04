@@ -19,7 +19,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Pangu —— 华为云盘古大模型调用器
+ * Pangu —— 华为云 MaaS 大模型调用器
+ * （文件名 Pangu 是历史遗留：项目早期考虑过盘古，实际调用的是 DeepSeek，不是盘古）
  * ============================================================
  * 【它在这个系统里的位置】
  *   它不在"拦钱"的那条路上。拦钱靠本地规则，毫秒级、断网也能用。
@@ -74,7 +75,7 @@ public class Pangu {
 
     /** 连接超时：5 秒。连不上就别耗着 */
     private static final int TIMEOUT_CONNECT = 5000;
-    /** 读取超时：12 秒。盘古慢思考模型会先输出思考过程，给宽一点 */
+    /** 读取超时：20 秒。思考型模型（如盘古系）会先输出思考过程，给宽一点 */
     private static final int TIMEOUT_READ = 20000;
 
     /** 单线程就够。同一时刻不会有两条短信在复审 */

@@ -137,7 +137,7 @@ RDS_DB=yindun
 
 ### 花钱的接口有额度
 
-`/api/report` 和 `/api/drill/turn` 背后是真实的盘古调用，按 token 计费。
+`/api/report` 和 `/api/drill/turn` 背后是真实的大模型调用（华为云 MaaS），按 token 计费。
 服务在它们前面挡了一道**按 IP、按北京时间每天清零**的额度：
 
 | 环境变量 | 默认 | 含义 |

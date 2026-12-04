@@ -515,7 +515,7 @@ public class SmsReceiver extends BroadcastReceiver {
     }
 
     // ==========================================================
-    //  华为云盘古大模型：灰区复审
+    //  华为云大模型：灰区复审
     // ==========================================================
     private void aiReview(final Context ctx, final String body,
                           final String who, final int score, final String localLevel) {

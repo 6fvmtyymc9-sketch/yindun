@@ -831,7 +831,7 @@ public class MainActivity extends Activity {
         }
 
         // ======================================================
-        //  华为云盘古大模型（创新赛道要求的那条链路）
+        //  华为云 MaaS 大模型（创新赛道要求的那条链路）
         // ======================================================
 
         /**
@@ -979,7 +979,7 @@ public class MainActivity extends Activity {
         box.addView(edModel);
 
         new android.app.AlertDialog.Builder(this)
-                .setTitle("配置华为云盘古大模型")
+                .setTitle("配置华为云大模型（MaaS）")
                 .setView(box)
                 .setPositiveButton("保存并测试", new android.content.DialogInterface.OnClickListener() {
                     @Override

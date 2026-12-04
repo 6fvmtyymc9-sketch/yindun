@@ -20,11 +20,12 @@
  */
 
 const DEFAULT_URL = 'https://api.modelarts-maas.com/v2/chat/completions';
-// 【选型定论 2026-10-29】DeepSeek-V4.1-Flash，不再改。
-// 理由：非思考型（2s 出结果，不烧思考链）、输入¥3.20/输出¥4.80 每百万（比 glm-5.2 便宜 4~4.5 倍）、
-// 中文强、同样挂在华为云 MaaS 上（赛题要求不丢）、不是盘古（需求明确不用盘古）。
-// 备选（仅应急）：openpangu-2.0-flash（最便宜 ¥0.80/¥1.60）/ glm-5.2（贵且慢，已弃用）
-const DEFAULT_MODEL = 'deepseek-v4.1-flash';
+// 【选型定论 2026-10-29】DeepSeek-V4.1-Flash，不用盘古。
+// 理由：非思考型（2s 出结果，不烧思考链）、便宜、中文强、挂在华为云 MaaS 上（赛题要求不丢）、不是盘古（需求明确不用盘古）。
+// 【2026-12-04 更换】旧 `deepseek-v4.1-flash` 已从 MaaS 全区域下架（ModelArts.81009，/v2/models 里查不到），
+// 服务端重新上架的是版本化实例 `deepseek-v4.1-flash-1017`，需账号单独订阅（未订阅时报 403 ModelArts.81004）。
+// 老师/老板 2026-12-04 定：改用 1017。改 .env 的 MAAS_MODEL 即可，代码这里同步默认值。
+const DEFAULT_MODEL = 'deepseek-v4.1-flash-1017';
 
 /**
  * 官方单价（元/百万 tokens），2026-09-22 起分时段计费（中国站贵阳一）。
@@ -33,6 +34,9 @@ const DEFAULT_MODEL = 'deepseek-v4.1-flash';
  */
 const PRICE = {
   'deepseek-v4.1-flash': { in: 2.0, out: 8.0, cachedIn: 0.2 },
+  // 【2026-12-04】1017 是旧版重新上架的版本化实例，单价沿用旧版同步调价后的数值。
+  // ⚠️ 该单价**未经华为云账单核实**：对外引用成本数字前，必须拿控制台「费用中心」的实际账单对一次。
+  'deepseek-v4.1-flash-1017': { in: 2.0, out: 8.0, cachedIn: 0.2 },
   'glm-5.2': { in: 8.0, out: 28.0, cachedIn: 2.0 },
   'openpangu-2.0-flash': { in: 0.2, out: 0.8, cachedIn: 0 },
 };

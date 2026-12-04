@@ -57,19 +57,21 @@ public class Pangu {
     /** 华为云 ModelArts Studio（MaaS）国内站，OpenAI 兼容接口 */
     public static final String DEF_URL   = "https://api.modelarts-maas.com/v2/chat/completions";
     /**
-     * 默认用 deepseek-v4.1-flash，不用盘古。
-     * 原因：非思考型（2 秒出结果，不烧思考链）、比 glm-5.2 便宜 4~4.5 倍、
+     * 默认用 deepseek-v4.1-flash-1017，不用盘古。
+     * 原因：非思考型（2 秒出结果，不烧思考链）、价格低、
      * 中文语感和话术理解够用，输出 JSON 也很少跑偏（下一步要 parse，跑偏就整条链路断）。
-     * 【选型定论 2026-10-29】不再改。
+     * 【2026-12-04 更换】旧型号 `deepseek-v4.1-flash` 已从 MaaS 全区域下架（ModelArts.81009），
+     * 服务端重新上架的版本化实例是 `deepseek-v4.1-flash-1017`，账号需在控制台单独订阅。
+     * 老板/老师 2026-12-04 定：改用 1017。
      *
-     * 注意：换模型不等于换平台。glm-5.2 也是挂在华为云 MaaS 上的，
+     * 注意：换模型不等于换平台。这些都是挂在华为云 MaaS 上的，
      * 照样算「使用华为云产品」，赛题要求不会丢。
      * 千万别为了换模型去调别家云厂商的接口，那才是真的丢分。
      *
      * 可换的型号（华为云 MaaS 在架，各有独立免费额度）：
-     *   glm-5.2 / glm-5.3 / deepseek-v4.1-flash / kimi-k2.6 / qwen3-32b / openpangu-2.0-flash
+     *   deepseek-v4.1-flash-1017 / glm-5.2 / glm-5.3 / openpangu-2.0-flash / openpangu-2.0-pro / openpangu-2.1-pro
      */
-    public static final String DEF_MODEL = "deepseek-v4.1-flash";
+    public static final String DEF_MODEL = "deepseek-v4.1-flash-1017";
 
     private static final String PREF = "yindun";
 

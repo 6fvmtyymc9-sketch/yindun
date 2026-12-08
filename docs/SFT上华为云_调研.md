@@ -1,19 +1,19 @@
 # 银盾 AntiFraud-SFT 上华为云调研
 
-北京时间 2026 年 12 月 8 日。完成公开规格和计费调研。购买决策仍需目标地域报价、比赛代金券适用额度及 L40 实测。
+北京时间 2026 年 12 月 8 日。现有 ECS 位于华北—北京四。已核对两款 16 GiB 实例的公开按需价。购买决策仍需核实库存、代金券适用额度及 L40 实测。
 
 ## 规格与报价
 
 | 方案 | 可核实规格 | 公开价格信息与待核项 |
 | --- | --- | --- |
-| ECS Pi2，`pi2.2xlarge.4` | 8 vCPU、32 GiB 内存，单卡 NVIDIA T4 16 GiB | 华为云新加坡历史配置示例 7.65 元/小时。现有 ECS 的相同地域、可用区实时报价待核 |
-| ECS G6，`g6.xlarge.4` | 4 vCPU、16 GiB 内存，单卡 NVIDIA T4 16 GiB | 目标地域库存与按需单价待核 |
-| ECS Pi3，`pi3.6xlarge.4` | 24 vCPU、96 GiB 内存，单卡 NVIDIA A30 24 GiB。华为云安卡拉区域文档已列出 | 比赛 ECS 所在地域能否购买及按需单价待核 |
-| ModelArts 在线推理公共资源池 | 运行节点按规格、数量和时长收费，服务停止后计算停止计费，残留 OBS 按自身计费 | 华北—北京四官方另一个历史案例的 P4 8U32G 为 11 元/小时。需在目标地域在线推理配置页核实实际 GPU 规格及价格 |
+| ECS Pi2，`pi2.2xlarge.4` | 8 vCPU、32 GiB 内存，单卡 NVIDIA T4 16 GiB | 北京四公开价 **7.322 元/小时**，账户实际可购库存待核 |
+| ECS G6，`g6.xlarge.4` | 4 vCPU、16 GiB 内存，单卡 NVIDIA T4 16 GiB | 北京四公开价 **6.33 元/小时**，账户实际可购库存待核 |
+| ECS Pi3，`pi3.6xlarge.4` | 24 vCPU、96 GiB 内存，单卡 NVIDIA A30 24 GiB。华为云安卡拉区域文档已列出 | 北京四公开 GPU 规格表未列 Pi3，未取得该地域按需价 |
+| ModelArts 在线推理公共资源池 | 运行节点按规格、数量和时长收费，服务停止后计算停止计费，残留 OBS 按自身计费 | 北京四官方历史案例的 P4 8U32G 为 11 元/小时。当前公开价格页未显示北京四 GPU 公共资源池的在线推理报价，需从账户的服务配置页核实 |
 
-[华为云中国站 GPU 规格](https://support.huaweicloud.com/productdesc-ecs/ecs_01_0045.html) · [华为云 Pi3 规格](https://support.huaweicloud.com/intl/zh-cn/tr-central-201-usermanual-ecs/zh-cn_topic_0097289624.html) · [Pi2 历史计费示例](https://support.huaweicloud.com/bhaaigcasd-aislt/bhaaigcasd_02.html) · [ModelArts 历史计费示例](https://support.huaweicloud.com/ecvm-aislt/ecvm_02.html) · [华为云价格计算器](https://www.huaweicloud.com/pricing/index.html) · [ModelArts 停止计费](https://support.huaweicloud.com/price-modelarts/price-modelarts-0026.html)
+[华为云中国站 GPU 规格](https://support.huaweicloud.com/productdesc-ecs/ecs_01_0045.html) · [华为云 Pi3 规格](https://support.huaweicloud.com/intl/zh-cn/tr-central-201-usermanual-ecs/zh-cn_topic_0097289624.html) · [ModelArts 历史计费示例](https://support.huaweicloud.com/ecvm-aislt/ecvm_02.html) · [华为云 ECS 公开价格表](https://www.huaweicloud.com/pricing/calculator.html#/ecs) · [ModelArts 公开价格表](https://www.huaweicloud.com/pricing/calculator.html#/modelarts) · [ModelArts 停止计费](https://support.huaweicloud.com/price-modelarts/price-modelarts-0026.html)
 
-按比赛期间演练、评审合计开 20 小时估算。Pi2 以 7.65 元/小时的公开示例计算是 **153 元**，开 40 小时是 **306 元**。另计云盘和其他绑定资源。实际计算费为目标地域单价乘使用时长，代金券能覆盖的计算时长为适用剩余额度除以同一计费口径的单价。代金券范围、余额和有效期需从账户费用中心核实。本次没有核实到该账户余额和目标地域实时报价。 [代金券使用说明](https://support.huaweicloud.com/usermanual-billing/coupon_topic_00000004.html)
+按比赛期间演练、评审合计开 20 小时估算。Pi2 开 20 小时约 **146.44 元**，开 40 小时约 **292.88 元**。G6 分别为 **126.60 元**和 **253.20 元**。另计云盘和其他绑定资源。费用中心跳转到登录页，账户代金券余额、范围和有效期待核实。取到适用额度后，用剩余额度除以对应小时单价，即可估算覆盖时长。 [代金券使用说明](https://support.huaweicloud.com/usermanual-billing/coupon_topic_00000004.html)
 
 ## 量化与稳定性验证
 

@@ -6,6 +6,7 @@
   1. 路径改成相对脚本自身定位，不再依赖 ~/taf 与 ~/taf200
   2. 默认打 127.0.0.1:8080（本机回环），不再绕公网
   3. 跑批前后自动核对 SFT 票是否活着（runs 增量），防止"第三票没参与却出数"
+  4. --frozen 使用 TAF_SELECTION 指定开发集配置，输出必须是一份新的记录
 
 用法（在 ECS 上）：
     python3 /opt/yindun/taf200/product_run_ecs.py               # 跑
@@ -23,6 +24,7 @@ import os
 import sys
 import time
 import urllib.request
+from pathlib import Path
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 IDX = os.environ.get("TAF_INDEX", os.path.join(BASE, "index.jsonl"))
@@ -35,6 +37,9 @@ HEALTH = os.environ.get("YINDUN_HEALTH", "http://127.0.0.1:8080/api/health")
 ARGS = sys.argv[1:]
 ONLY_CHECK = "--check" in ARGS
 FORCE = "--force" in ARGS
+FROZEN = "--frozen" in ARGS
+if FROZEN and FORCE:
+    sys.exit("--frozen 不允许第三票缺席时强制开始")
 
 
 def read_health():
@@ -49,7 +54,11 @@ def read_health():
         "ok": s.get("ok"),
         "runs": s.get("runs"),
         "model": s.get("model"),
-        "lora": s.get("lora"),
+        "usingLora": s.get("usingLora"),
+        "windows": s.get("windows"),
+        "windowConfig": s.get("windowConfig"),
+        "maxNew": s.get("maxNew"),
+        "secondVote": (d.get("model") or {}).get("model"),
     }
 
 
@@ -57,9 +66,25 @@ def show_health(tag):
     h = read_health()
     if h is None:
         return None
-    print("  [自检-%s] sft.ok=%s  runs=%s  model=%s  lora=%s"
-          % (tag, h["ok"], h["runs"], h["model"], h["lora"]), flush=True)
+    print("  [自检-%s] sft.ok=%s  runs=%s  model=%s  usingLora=%s"
+          % (tag, h["ok"], h["runs"], h["model"], h["usingLora"]), flush=True)
     return h
+
+
+
+def matches_selection(health, decision):
+    if not health or health.get("ok") is not True:
+        return False
+    config = decision["selected"]
+    server = health.get("windowConfig") or {}
+    if (health.get("maxNew") != 768 or health.get("secondVote") != "deepseek-v4.1-flash-1017"
+            or health.get("windows") != config["windows"]
+            or health.get("usingLora") != bool(decision.get("checkpointSelected"))):
+        return False
+    return config["windows"] == 1 or (
+        server.get("agg") == config["agg"] and server.get("hop") == config["hop"]
+        and server.get("scale") == config["scale"] and server.get("maxWindows", 0) >= config["windows"]
+    )
 
 
 # ---------------- 跑批前自检 ----------------
@@ -80,6 +105,14 @@ elif h0.get("ok") is not True:
               "确需继续请加 --force。", flush=True)
         sys.exit(2)
 
+if FROZEN:
+    selection_file = os.environ.get("TAF_SELECTION")
+    if not selection_file:
+        sys.exit("--frozen 需要 TAF_SELECTION 指向开发集选择报告")
+    selection = json.loads(Path(selection_file).read_text(encoding="utf-8"))
+    if not matches_selection(h0, selection):
+        sys.exit("线上模型或分窗配置与冻结评测计划不一致")
+
 if ONLY_CHECK:
     rows = [json.loads(l) for l in open(IDX, encoding="utf-8") if l.strip()]
     miss = [r["file"] for r in rows if not os.path.exists(os.path.join(AUD, r["file"]))]
@@ -91,7 +124,13 @@ if ONLY_CHECK:
 
 # ---------------- 主体：与原脚本一致 ----------------
 rows = [json.loads(l) for l in open(IDX, encoding="utf-8")]
+if FROZEN and (len(rows) != 200 or len({r["file"] for r in rows}) != 200):
+    sys.exit("--frozen 要求 200 条互异录音")
+if FROZEN and any(not os.path.isfile(os.path.join(AUD, r["file"])) for r in rows):
+    sys.exit("--frozen 清单存在缺失的录音")
 done = set()
+if FROZEN and os.path.exists(OUT):
+    sys.exit("--frozen 要求新的输出路径，禁止覆盖或续跑")
 if os.path.exists(OUT):
     for l in open(OUT, encoding="utf-8"):
         if l.strip():
@@ -103,7 +142,7 @@ if os.path.exists(OUT):
 todo = [r for r in rows if r["file"] not in done]
 print("总 %d 条，已完成 %d，待跑 %d" % (len(rows), len(done), len(todo)), flush=True)
 
-f = open(OUT, "a", encoding="utf-8")
+f = open(OUT, "x" if FROZEN else "a", encoding="utf-8")
 n_ok = n_fail = 0
 t_start = time.time()
 
@@ -119,14 +158,18 @@ for i, r in enumerate(todo, 1):
     }).encode()
 
     d = None
-    for attempt in range(3):
+    attempts = 1 if FROZEN else 3
+    headers = {"Content-Type": "application/json"}
+    if os.environ.get("YD_TOKEN"):
+        headers["X-Yd-Token"] = os.environ["YD_TOKEN"]
+    for attempt in range(attempts):
         try:
             req = urllib.request.Request(API, data=body,
-                                         headers={"Content-Type": "application/json"})
+                                         headers=headers)
             d = json.loads(urllib.request.urlopen(req, timeout=300).read())
             break
         except Exception as e:
-            if attempt == 2:
+            if attempt == attempts - 1:
                 print("[%d/%d] %s 失败 %s" % (i, len(todo), r["file"][:34], type(e).__name__),
                       flush=True)
             else:
@@ -138,12 +181,21 @@ for i, r in enumerate(todo, 1):
         continue
 
     s = d.get("sft") or {}
+    if FROZEN and (not d.get("ok") or not isinstance(d.get("sftWaitTimedOut"), bool)
+                   or not isinstance((d.get("meta") or {}).get("ms"), int)):
+        n_fail += 1
+        continue
     rec = {
         "file": r["file"], "label": r["label"], "group": r.get("group", ""),
         "stage": d.get("stage"), "stageName": d.get("stageName"),
         "level": d.get("level"), "isFraud": d.get("isFraud"),
         "basis": d.get("basis"), "sftState": d.get("sftState"),
         "sftP": s.get("p"), "seconded": s.get("seconded", False), "hint": s.get("hint", False),
+        "sftWaitTimedOut": d.get("sftWaitTimedOut"),
+        "ms": (d.get("meta") or {}).get("ms"),
+        "model": (d.get("meta") or {}).get("model"),
+        "windowsUsed": s.get("windowsUsed"), "agg": s.get("agg"),
+        "hop": s.get("hop"), "noisyorScale": s.get("noisyorScale"),
         "sftVerdict": s.get("verdict", ""), "sftIsFraud": s.get("isFraud"),
         "type": d.get("type", ""), "reason": (d.get("reason") or "")[:120],
     }
@@ -170,3 +222,6 @@ if h0 and h1 and isinstance(h0.get("runs"), int) and isinstance(h1.get("runs"), 
     if n_ok > 0 and delta < n_ok * 0.8:
         print("  !! 警告：runs 增量明显小于成功条数，第三票可能未参与，"
               "这批数据不要当三票结果用。", flush=True)
+
+if FROZEN and (n_ok != len(rows) or not matches_selection(h1, selection)):
+    sys.exit("冻结跑批结果缺项或第三票掉线，不能据此验收")

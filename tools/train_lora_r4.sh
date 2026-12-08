@@ -25,18 +25,26 @@
 # =====================================================================
 set -uo pipefail
 
-WORK="${WORK:-$HOME/work/lora_r4}"
+ROUND="${ROUND:-4}"
+case "$ROUND" in
+    4) DEFAULT_LR=1e-4; DEFAULT_EPOCHS=2; SAVE_LIMIT=3 ;;
+    5) DEFAULT_LR=5e-5; DEFAULT_EPOCHS=1; SAVE_LIMIT=0 ;;
+    *) echo "ROUND 必须为 4 或 5" >&2; exit 2 ;;
+esac
+WORK="${WORK:-$HOME/work/lora_r$ROUND}"
 MODEL="${MODEL:-$HOME/models/JimmyMa99/AntiFraud-SFT}"
 OUT="${OUT:-$WORK/output}"
 SWIFT="$HOME/venv-swift/bin/swift"
 PY="$HOME/venv-swift/bin/python3"
-YINDUN="$HOME/yindun"
+YINDUN="$(cd "$(dirname "$0")/.." && pwd)"
 SFT_PORT="${SFT_PORT:-8000}"
 # 第二轮（老师方案：第二次训练只改一处，优先把学习率降到 5e-5）
-LR="${LR:-1e-4}"
+LR="${LR:-$DEFAULT_LR}"
+EPOCHS="${EPOCHS:-$DEFAULT_EPOCHS}"
+export TZ=Asia/Shanghai
 # 恢复线上时必须保持 768（见文件头 ⚠️ ①）
 export SFT_MAX_NEW="${SFT_MAX_NEW:-768}"
-LOG="$WORK/log/train_r4.log"
+LOG="$WORK/log/train_r$ROUND.log"
 
 mkdir -p "$WORK/log"
 
@@ -46,33 +54,67 @@ warn() { printf '\033[1;33m[注意] %s\033[0m\n' "$*"; }
 die()  { printf '\033[1;31m[失败] %s\033[0m\n' "$*" >&2; exit 1; }
 
 # ------------------------------------------------------------------ 1. 数据与验收 gate
-say "1/5 数据检查与九项验收"
+say "1/5 数据检查与验收"
 cd "$WORK" || die "进不去 $WORK"
 for f in data/train.jsonl data/val.jsonl data/summary.json; do
-    [ -s "$f" ] || die "缺 $f（先跑 tools/build_sft_data_r4.py）"
+    [ -s "$f" ] || die "缺 $f（先跑 tools/build_sft_data_r$ROUND.py）"
 done
 
-"$PY" - <<'EOF' || exit 1
-import json, os, sys
-p = os.path.expanduser("~/work/lora_r4/data/summary.json")
-d = json.load(open(p, encoding="utf-8"))
-bad = {k: v for k, v in d["checks"].items() if not v["pass"]}
+"$PY" - "$ROUND" <<'EOF' || exit 1
+import json, sys
+from pathlib import Path
+p = Path("data/summary.json")
+d = json.loads(p.read_text(encoding="utf-8"))
+expected = 12 if sys.argv[1] == "5" else 9
+if len(d.get("checks", {})) != expected or (expected == 12 and d.get("round") != 5):
+    sys.exit("验收摘要与本轮配置不符")
+for part in ("train", "val"):
+    with (p.parent / f"{part}.jsonl").open(encoding="utf-8") as source:
+        if sum(bool(line.strip()) for line in source) != d[part]:
+            sys.exit(f"{part} 行数与验收摘要不符")
+bad = {k: v for k, v in d["checks"].items() if v.get("pass") is not True}
 print(f"[i] 验收：{len(d['checks']) - len(bad)}/{len(d['checks'])} 项通过"
       f"（train {d['train']} / val {d['val']}）")
 if bad:
     for k, v in bad.items():
         print(f"    ❌ {k}: {v['value']}（要求 {v['require']}）")
-    print("[X] 九项未全过，按计划不能开训")
+    print("[X] 验收未全过，按计划不能开训")
     sys.exit(1)
 EOF
-ok "九项全过"
+ok "验收全过"
 
 echo "[i] train $(wc -l < data/train.jsonl) 条 / val $(wc -l < data/val.jsonl) 条"
 echo "[i] SFT_MAX_NEW=$SFT_MAX_NEW（训练结束后恢复线上沿用它）"
 
+[ -x "$SWIFT" ] || die "找不到 $SWIFT"
+resume_args=()
+if [ -n "${RESUME_CHECKPOINT:-}" ]; then
+    [ "$ROUND" = 5 ] && [ -f "$RESUME_CHECKPOINT/trainer_state.json" ] \
+        || die "恢复训练需要第 5 轮有效的检查点目录"
+    resume_args+=(--resume_from_checkpoint "$RESUME_CHECKPOINT")
+fi
+
+restore_required=0
+restore_service() {
+    local rc=$?
+    trap - EXIT INT TERM
+    if [ "$restore_required" = 1 ]; then
+        say "恢复线上（原始模型，SFT_MAX_NEW=$SFT_MAX_NEW）"
+        if ! WORK="$YINDUN" SFT_LORA= SFT_QUANTIZATION= SFT_MAX_NEW="$SFT_MAX_NEW" SFT_PORT="$SFT_PORT" \
+            bash "$YINDUN/tools/school_gpu_bringup.sh" --restart; then
+            die "bringup --restart 失败，流水线需检查第三票"
+        fi
+    fi
+    exit "$rc"
+}
+
 # ------------------------------------------------------------------ 2. 停 8000 腾显存
 say "2/5 停 8000 腾显存（训练期间线上降级为两票）"
 # 精确匹配 --port 8000：同时开着 8001 评测实例时不能杀错
+restore_required=1
+trap restore_service EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 PIDS=$(pgrep -f "[t]ools/sft_server\.py.*--port $SFT_PORT( |$)" 2>/dev/null || true)
 if [ -n "$PIDS" ]; then
     for p in $PIDS; do kill "$p" 2>/dev/null || true; done
@@ -88,11 +130,11 @@ fi
 FREE=0
 for i in $(seq 1 30); do
     FREE=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
-    [ "$FREE" -ge 30000 ] && break
+    [[ "$FREE" =~ ^[0-9]+$ ]] && [ "$FREE" -ge 30000 ] && break
     sleep 3
 done
 echo "[i] 显存空闲 ${FREE} MiB"
-[ "$FREE" -ge 30000 ] || die "空闲显存不足 30 GB，训练会 OOM"
+[[ "$FREE" =~ ^[0-9]+$ ]] && [ "$FREE" -ge 30000 ] || die "空闲显存不足 30 GB，训练会 OOM"
 
 # ------------------------------------------------------------------ 3. 训练
 say "3/5 训练开始 $(date '+%F %T')"
@@ -105,7 +147,7 @@ T0=$(date +%s)
   --val_dataset data/val.jsonl \
   --split_dataset_ratio 0 \
   --torch_dtype bfloat16 \
-  --num_train_epochs 2 \
+  --num_train_epochs "$EPOCHS" \
   --per_device_train_batch_size 2 \
   --per_device_eval_batch_size 2 \
   --gradient_accumulation_steps 8 \
@@ -124,11 +166,12 @@ T0=$(date +%s)
   --lr_scheduler_type cosine \
   --logging_steps 5 \
   --save_steps 50 \
-  --save_total_limit 3 \
+  --save_total_limit "$SAVE_LIMIT" \
   --eval_steps 50 \
   --dataloader_num_workers 2 \
   --dataset_num_proc 4 \
-  --output_dir "$OUT" 2>&1 | tee "$LOG"
+  --output_dir "$OUT" \
+  "${resume_args[@]}" 2>&1 | tee "$LOG"
 RC=${PIPESTATUS[0]}
 EL=$(( $(date +%s) - T0 ))
 echo "[i] swift 退出码 $RC，训练结束 $(date '+%F %T')，耗时 $((EL/60)) 分钟"
@@ -137,13 +180,21 @@ LORA=''
 CKPT=$(ls -d "$OUT"/v*/checkpoint-* 2>/dev/null | sort -V | tail -1 || true)
 [ -n "$CKPT" ] && LORA="${CKPT%/checkpoint-*}"
 echo "[i] LoRA 目录：${LORA:-（没找到，看 $LOG）}"
+if [ "$ROUND" = 5 ]; then
+    echo "$CKPT" > "$WORK/log/lora_dir.txt"
+    echo "各检查点先走开发集。确认 null 率后，只送选中的一个进入冻结集。"
+    exit "$RC"
+fi
+
 echo "$LORA" > "$WORK/log/lora_dir.txt"
 
 # ------------------------------------------------------------------ 4. 恢复线上（原始模型 + 768）
 say "4/5 恢复线上（原始模型，SFT_MAX_NEW=$SFT_MAX_NEW）"
 cd "$YINDUN" || die "进不去 $YINDUN"
-SFT_MAX_NEW="$SFT_MAX_NEW" bash tools/school_gpu_bringup.sh --restart \
+WORK="$YINDUN" SFT_LORA= SFT_QUANTIZATION= SFT_PORT="$SFT_PORT" SFT_MAX_NEW="$SFT_MAX_NEW" bash tools/school_gpu_bringup.sh --restart \
     || die "bringup --restart 失败，线上现在没有第三票，立刻手工处理"
+
+restore_required=0
 
 # ------------------------------------------------------------------ 5. 自检
 say "5/5 自检"

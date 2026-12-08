@@ -137,10 +137,16 @@ function registerCallAudio(app, deps) {
     // 【为什么有硬上限】模型没加载完、机器被别的活占住，都可能让它更久。
     //   到点就按"缺席"处理 —— 第三票是加分项，不能因为它把整条复盘搞失败。
     let sftTask = null;
+    let sftStarted = 0;
+    let sftWaitTimedOut = false;
     if (sft && sft.enabled && sftWaitMs > 0) {
+      sftStarted = Date.now();
       const input = { audio, name, mime: b.mime || '' };
       const call = sftMode === 'risk' ? sft.riskAudio(input) : sft.judgeAudio(input);
-      sftTask = call.catch(() => null);
+      sftTask = call.then(
+        out => ({ out, elapsed: Date.now() - sftStarted }),
+        () => ({ out: null, elapsed: Date.now() - sftStarted }),
+      );
     }
 
     // ---------- 1. 转文字 ----------
@@ -193,10 +199,16 @@ function registerCallAudio(app, deps) {
     //   让它拿低分否决规则 + 大模型的一致结论，等于给骗子留后门。
     let sftOut = null;
     if (sftTask) {
-      sftOut = await Promise.race([
+      const windowed = sftMode === 'judge' && sft.windows > 1;
+      const wait = windowed ? Math.max(0, sftWaitMs - (Date.now() - sftStarted)) : sftWaitMs;
+      let timer;
+      const settled = await Promise.race([
         sftTask,
-        new Promise(r => setTimeout(() => r(null), sftWaitMs)),
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), wait); }),
       ]);
+      clearTimeout(timer);
+      sftWaitTimedOut = !settled || (windowed && settled.elapsed > sftWaitMs);
+      if (!sftWaitTimedOut) sftOut = settled.out;
     }
     // 融合判定抽成纯函数 mergeSft()，四种组合都有单测（test/fusion-rule-test.js）
     const merged = mergeSft(stage, ai && ai.stage, sftOut ? sftOut.p : null);
@@ -245,6 +257,13 @@ function registerCallAudio(app, deps) {
         ms: sftOut.ms || 0,
         hint: sftHint,
         seconded: sftSeconded,
+        ...(sftOut.perWindow ? {
+          perWindow: sftOut.perWindow,
+          windowsUsed: sftOut.windowsUsed,
+          agg: sftOut.agg,
+          hop: sftOut.hop,
+          noisyorScale: sftOut.noisyorScale,
+        } : {}),
         // 只有 /judge 才有的字段；走 /risk 时这些是 undefined，序列化后自动消失
         ...(sftOut.isFraud === undefined ? {} : {
           isFraud: sftOut.isFraud,
@@ -254,6 +273,7 @@ function registerCallAudio(app, deps) {
         }),
       } : null,
       sftState,
+      sftWaitTimedOut,
     };
 
     // ---------- 3. 落库 + 推子女端（warn 及以上） ----------
@@ -265,6 +285,9 @@ function registerCallAudio(app, deps) {
       // 挂断后复盘是同一场事件里的最后一格：老人端上传录音时带着本次通话的 id，
       // 不带的话这条会变成一张孤立卡片，子女端看不到"它是那通电话的结论"。
       const rawCid = String(b.callId || '');
+      const suspiciousWindow = sftOut?.perWindow?.reduce((best, window) =>
+        typeof window.p === 'number' && window.p >= SFT_HIGH && (!best || window.p > best.p)
+          ? window : best, null);
       alert = {
         elderId,
         level,
@@ -273,7 +296,8 @@ function registerCallAudio(app, deps) {
         why: `通话录音复盘 · S${stage}${result.stageName} · 转写来源：${SOURCE_TXT[asrOut.source] || asrOut.source}`
           + ((asrOut.parts || 1) > 1 ? `（${Math.round(asrOut.durationSec)} 秒录音分 ${asrOut.parts} 段识别）` : '')
           + (basis.startsWith('rule') ? ' · 仅规则判定' : '')
-          + (sftOut ? ` · 专用模型 ${sftOut.p.toFixed(2)}` : ` · 专用模型${sftState}`),
+          + (sftOut ? ` · 专用模型 ${sftOut.p.toFixed(2)}` : ` · 专用模型${sftState}`)
+          + (suspiciousWindow ? ` · 第 ${suspiciousWindow.t0}–${suspiciousWindow.t1} 秒最可疑` : ''),
         channel: 'callaudio',
         callId: /^[A-Za-z0-9_-]{4,40}$/.test(rawCid) ? rawCid : null,
         kind: 'review',

@@ -45,6 +45,10 @@ class Sft {
   constructor(env = process.env) {
     this.url = String(env.SFT_URL || '').replace(/\/+$/, '');
     this.model = 'AntiFraud-SFT';
+    this.windows = Number(env.SFT_WINDOWS || 1);
+    if (!Number.isSafeInteger(this.windows) || this.windows < 1) {
+      throw new Error('SFT_WINDOWS 必须是正整数');
+    }
     /** /judge 要生成几百字，超时给够；真正的限时在 CallAudio 的 SFT_WAIT_MS */
     this.timeout = Math.max(5000, Number(env.SFT_TIMEOUT || 120000));
   }
@@ -97,6 +101,13 @@ class Sft {
       verdict: out.verdict || (isFraud ? 'fraud' : 'normal'),
       ms: out.ms || 0,
       mode,
+      ...(Array.isArray(out.perWindow) ? {
+        perWindow: out.perWindow,
+        windowsUsed: out.windowsUsed,
+        agg: out.agg,
+        hop: out.hop,
+        noisyorScale: out.noisyorScale,
+      } : {}),
     };
   }
 
@@ -113,6 +124,7 @@ class Sft {
         audio_b64: audio.toString('base64'),
         name: name || 'call.wav',
         mime: mime || '',
+        windows: this.windows,
       });
       const r = this._normJudge(out, 'audio');
       if (!r) console.warn('[Sft] /judge 没给结论（跳过或格式异常），按缺席处理');
@@ -189,6 +201,10 @@ class Sft {
         model: this.model,
         url: this.url,
         ok: !!data.ok,
+        windows: this.windows,
+        windowConfig: data.windowConfig || null,
+        maxNew: data.maxNew || null,
+        usingLora: !!data.lora,
         loading: !!data.loading,
         error: data.error || null,
         loadMs: data.loadMs || 0,

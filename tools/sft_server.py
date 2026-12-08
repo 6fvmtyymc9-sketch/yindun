@@ -41,17 +41,24 @@ AntiFraud-SFT 推理服务
 import argparse
 import base64
 import json
+import math
 import os
 import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from sft_windows import (
+    DEFAULT_HOP, METHODS, SAMPLE_RATE, WINDOW_SECONDS, aggregate, can_stop, voiced_windows,
+)
+
 DEV = os.environ.get("SFT_DEVICE", "cpu")
 MODEL_DIR = os.environ.get("ANTIFRAUD_DIR", r"D:\models\AntiFraud-SFT")
 # 微调后的 LoRA 目录（ms-swift 输出的 checkpoint-xxx）。留空 = 只用原始权重。
 # 需要 peft：容器里用 ~/venv-swift/bin/python3 启动本服务即可
 LORA_DIR = os.environ.get("SFT_LORA", "")
+QUANTIZATION = os.environ.get("SFT_QUANTIZATION", "")
+_cuda = None
 
 AUDIO_PROMPT = (
     "这是一段电话通话录音。请判断打电话的人是不是在实施诈骗，"
@@ -80,6 +87,12 @@ NATIVE_Q2 = (
 )
 MAX_NEW = int(os.environ.get("SFT_MAX_NEW", "1536"))   # 每轮最多生成多少 token
 MIN_VOICED_SEC = 1.0      # 有声段不足 1 秒不送模型（静音会被它编出一段对话判成诈骗）
+WINDOWS_MAX = max(1, int(os.environ.get("SFT_WINDOWS_MAX", "4")))
+WINDOWS_AGG = os.environ.get("SFT_WINDOWS_AGG", "max")
+NOISYOR_SCALE = float(os.environ.get("SFT_NOISYOR_SCALE", "1"))
+WINDOWS_BATCH = os.environ.get("SFT_WINDOWS_BATCH", "1") == "1"
+if WINDOWS_AGG not in METHODS or not 0 < NOISYOR_SCALE <= 1:
+    raise ValueError("SFT_WINDOWS_AGG 或 SFT_NOISYOR_SCALE 无效")
 MIN_TEXT_CHARS = 15       # 转写不足 15 字同理
 
 # ---------------------------------------------------------------- 模型（懒加载，单例）
@@ -92,19 +105,30 @@ _yes_no = {}
 
 def _load():
     """加载权重。放在后台线程里跑，HTTP 服务先起来，/health 能报"正在加载"。"""
-    global _model, _processor, _yes_no
+    global _model, _processor, _yes_no, _cuda
     _state["loading"] = True
     t0 = time.time()
     try:
         import torch
         from transformers import AutoProcessor, Qwen2AudioForConditionalGeneration
 
+        model_options = {}
+        dtype = torch.bfloat16
+        if QUANTIZATION:
+            if QUANTIZATION != "int8" or not DEV.startswith("cuda") or LORA_DIR:
+                raise ValueError("int8 实验要求 CUDA 和原始模型权重")
+            from transformers import BitsAndBytesConfig
+            model_options["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
+            dtype = torch.float16
+        if DEV.startswith("cuda"):
+            _cuda = torch.cuda
         _processor = AutoProcessor.from_pretrained(MODEL_DIR)
         _model = Qwen2AudioForConditionalGeneration.from_pretrained(
             MODEL_DIR,
-            torch_dtype=torch.bfloat16,
+            torch_dtype=dtype,
             low_cpu_mem_usage=True,
             device_map={"": DEV},
+            **model_options,
         )
         if LORA_DIR:
             from peft import PeftModel
@@ -262,7 +286,10 @@ def _judge(payload):
         if len(raw) > 12 * 1024 * 1024:
             raise ValueError("音频超过 12MB")
         audio, sr, dur = _decode_audio(raw, payload.get("name", ""))
-        audio = audio[: 16000 * 30]          # 编码器只看前 30 秒
+        windows = _integer(payload, "windows", 1, 1, WINDOWS_MAX)
+        if windows > 1 or payload.get("collect_windows") is True:
+            return _judge_windows(audio, sr, dur, windows, payload)
+        audio = audio[: SAMPLE_RATE * WINDOW_SECONDS]          # 编码器只看前 30 秒
         voiced = _voiced_sec(audio)
         meta = {"mode": "audio", "srcRate": sr, "durSec": round(dur, 1), "voicedSec": round(voiced, 1)}
         if voiced < MIN_VOICED_SEC:
@@ -279,25 +306,40 @@ def _judge(payload):
 
     t0 = time.time()
     with _lock:
-        if audio is not None:
-            c = [{"role": "user", "content": [{"type": "audio", "audio_url": "local"},
-                                              {"type": "text", "text": NATIVE_Q1}]}]
-        else:
-            c = [{"role": "user", "content": NATIVE_Q1_TEXT.format(text=text)}]
-        r1, n1 = _generate(c, audio)
-        q2 = NATIVE_Q2 if audio is not None else NATIVE_Q2.replace("音频内容", "通话内容")
-        c = c + [{"role": "assistant", "content": r1},
-                 {"role": "user", "content": [{"type": "text", "text": q2}] if audio is not None else q2}]
-        r2, n2 = _generate(c, audio)
-        if _last_json(r2, "is_fraud") is None:
-            # 实测约 1/9 的样本写完分析就停了、没给 JSON：把分析当开头，让它把 JSON 补上
-            pre = r2.rstrip() + '\n\n{\n  "reason": "'
-            tail, n3 = _generate(c, audio, prefix=pre, max_new=256)
-            r2 = pre + tail
-            n2 += n3
-    meta["ms"] = int((time.time() - t0) * 1000)
-    _state["runs"] += 1
+        out = _judge_one(audio, text, payload.get("debug"))
+        _state["runs"] += 1
+    return dict(meta, ms=int((time.time() - t0) * 1000), **out)
 
+
+def _question_one(audio, text):
+    if audio is None:
+        return [{"role": "user", "content": NATIVE_Q1_TEXT.format(text=text)}]
+    return [{"role": "user", "content": [{"type": "audio", "audio_url": "local"},
+                                         {"type": "text", "text": NATIVE_Q1}]}]
+
+
+def _question_two(conv, reply, audio):
+    q2 = (NATIVE_Q2.replace("音频内容", "通话内容") if audio is None
+          else [{"type": "text", "text": NATIVE_Q2}])
+    return conv + [{"role": "assistant", "content": reply}, {"role": "user", "content": q2}]
+
+
+def _judge_one(audio, text, debug):
+    c = _question_one(audio, text)
+    r1, n1 = _generate(c, audio)
+    c = _question_two(c, r1, audio)
+    r2, n2 = _generate(c, audio)
+    return _finish_judge(c, audio, r1, n1, r2, n2, debug)
+
+
+def _finish_judge(conv, audio, r1, n1, r2, n2, debug):
+    if _last_json(r2, "is_fraud") is None:
+        # 利用已有分析续写 JSON，保持单窗原有的补全逻辑。
+        prefix = r2.rstrip() + '\n\n{\n  "reason": "'
+        tail, n3 = _generate(conv, audio, prefix=prefix, max_new=256)
+        r2 = prefix + tail
+        n2 += n3
+    meta = {}
     scene = (_last_json(r1, "scene") or {}).get("scene")
     is_fraud, conf, reason, how = _parse_verdict(r2)
     if is_fraud is None:
@@ -316,9 +358,115 @@ def _judge(payload):
         "parsedFrom": how,
         "tokens": n1 + n2,
     })
-    if payload.get("debug"):
+    if debug:
         meta["raw"] = {"scene": r1, "judge": r2}
     return meta
+
+
+def _integer(payload, key, default, low, high):
+    value = payload.get(key, default)
+    if type(value) is not int or not low <= value <= high:
+        raise ValueError(f"{key} 必须是 {low}～{high} 的整数")
+    return value
+
+
+def _generate_batch(conversations, audios):
+    import inspect
+    import torch
+
+    chats = [_processor.apply_chat_template(c, add_generation_prompt=True, tokenize=False)
+             for c in conversations]
+    akey = "audios" if "audios" in inspect.signature(_processor.__call__).parameters else "audio"
+    tokenizer = _processor.tokenizer
+    previous = tokenizer.padding_side
+    try:
+        tokenizer.padding_side = "left"
+        inputs = _processor(text=chats, sampling_rate=SAMPLE_RATE, return_tensors="pt",
+                            padding=True, **{akey: audios})
+    finally:
+        tokenizer.padding_side = previous
+    inputs = {k: (v.to(DEV, _model.dtype) if v.is_floating_point() else v.to(DEV))
+              for k, v in inputs.items()}
+    with torch.no_grad():
+        output = _model.generate(**inputs, max_new_tokens=MAX_NEW, do_sample=False)
+    generated = output[:, inputs["input_ids"].shape[1]:]
+    return [(text, int(tokens.shape[0])) for text, tokens in
+            zip(tokenizer.batch_decode(generated, skip_special_tokens=True), generated)]
+
+
+def _judge_batch(audios, debug):
+    first_turns = [_question_one(audio, "") for audio in audios]
+    first = _generate_batch(first_turns, audios)
+    second_turns = [_question_two(c, r, audio) for c, (r, _), audio in zip(first_turns, first, audios)]
+    second = _generate_batch(second_turns, audios)
+    return [_finish_judge(c, audio, r1, n1, r2, n2, debug)
+            for c, audio, (r1, n1), (r2, n2) in zip(second_turns, audios, first, second)]
+
+
+def _try_batch(audios, debug):
+    global WINDOWS_BATCH
+    try:
+        return _judge_batch(audios, debug)
+    except (RuntimeError, ValueError, TypeError) as error:
+        WINDOWS_BATCH = False
+        print(f"[SFT] 批量推理失败，本进程改用串行：{type(error).__name__}", flush=True)
+    if DEV.startswith("cuda"):
+        import torch
+        torch.cuda.empty_cache()
+    return None
+
+
+def _judge_windows(audio, src_rate, duration, windows, payload):
+    t0 = time.monotonic()
+    hop = _integer(payload, "hop", DEFAULT_HOP, 1, WINDOW_SECONDS)
+    method = payload.get("agg", WINDOWS_AGG)
+    if method not in METHODS:
+        raise ValueError("未知的分窗聚合")
+    scale = payload.get("noisyor_scale", NOISYOR_SCALE)
+    if type(scale) not in (float, int) or not 0 < scale <= 1:
+        raise ValueError("noisyor_scale 必须在 (0, 1] 内")
+    collect = payload.get("collect_windows") is True
+    debug = payload.get("debug")
+    first_audio = audio[: SAMPLE_RATE * WINDOW_SECONDS]
+    selected = list(voiced_windows(audio, hop, windows, _voiced_sec, MIN_VOICED_SEC))
+    if method == "first" and not collect:
+        selected = [item for item in selected if item[0] == 0]
+
+    rows, judgments = [], []
+    with _lock:
+        batched = (_try_batch([item[2] for item in selected], debug)
+                   if WINDOWS_BATCH and len(selected) > 1 else None)
+        for i, (start, end, chunk) in enumerate(selected):
+            out = batched[i] if batched is not None else _judge_one(chunk, "", debug)
+            confidence = out["confidence"]
+            if confidence is not None and not (math.isfinite(confidence) and 0 <= confidence <= 1):
+                out["confidence"] = None
+            row = {"t0": start / SAMPLE_RATE, "t1": end / SAMPLE_RATE, "p": out["p"],
+                   "verdict": out["verdict"], "confidence": out["confidence"]}
+            rows.append(row)
+            judgments.append(out)
+            if batched is None and not collect and can_stop(rows, method, hop, scale):
+                break
+        if rows:
+            _state["runs"] += 1
+
+    result = {"mode": "audio", "srcRate": src_rate, "durSec": round(duration, 1),
+              "voicedSec": round(_voiced_sec(first_audio), 1), "windowsUsed": len(rows),
+              "perWindow": rows, "agg": method, "hop": hop, "noisyorScale": scale,
+              "inference": "batch" if batched is not None else "serial",
+              "ms": int((time.monotonic() - t0) * 1000)}
+    p = aggregate(rows, method, hop, scale)
+    if p is None:
+        return dict(result, skipped=not rows, p=None, is_fraud=None, confidence=None,
+                    verdict="unknown", reason="没有可用窗口结论")
+    representative = 0 if method == "first" else max(
+        (i for i, row in enumerate(rows) if row["p"] is not None), key=lambda i: rows[i]["p"])
+    out = judgments[representative].copy()
+    if method != "first":
+        is_fraud = p >= 0.5
+        out.update(p=p, is_fraud=is_fraud, verdict="fraud" if is_fraud else "normal",
+                   confidence=round(p if is_fraud else 1 - p, 4))
+    return dict(result, **out)
 
 
 def _risk(payload):
@@ -371,6 +519,11 @@ class Handler(BaseHTTPRequestHandler):
                 "error": _state["error"],
                 "loadMs": _state["loadMs"],
                 "runs": _state["runs"],
+                "maxNew": MAX_NEW,
+                "windowConfig": {"agg": WINDOWS_AGG, "maxWindows": WINDOWS_MAX,
+                                 "hop": DEFAULT_HOP, "scale": NOISYOR_SCALE},
+                "quantization": QUANTIZATION or None,
+                "cudaPeakMiB": (round(_cuda.max_memory_allocated(DEV) / 1024**2, 1) if _cuda else None),
             })
         else:
             self._json(404, {"ok": False, "msg": "只有 /health、/judge 和 /risk"})

@@ -90,8 +90,8 @@ p 是模型自己随口给的 confidence 换算的，只有 0.7、0.75、0.8、0
 
 ## 二、第一步：准备环境（半小时）
 
-1. 连上学校 VPN，登录容器：`ssh -p 43998 zkpk@10.8.110.32`
-2. 拉取最新代码：`cd ~/yindun && git pull`
+1. 连上学校 VPN，登录容器：`ssh -p 32666 zkpk@10.8.110.32`（2026-12-10 换了新容器，原来是 43998）
+2. 更新代码：新容器里的 `~/yindun` 不是 git 仓库，是从本地打包传上去的 `tools/`，更新方法见 [GPU 容器 SSH 使用说明](GPU容器SSH使用说明.md) 第五节
 3. 建自己的目录：`mkdir -p ~/work/<名字>/{data,eval,out}`
 4. 确认服务是新版本：`curl -s 127.0.0.1:8000/health` 返回里有 `"lora": null`
 
@@ -200,9 +200,9 @@ nohup python3 tools/eval_judge.py --url http://127.0.0.1:8000 \
 3. **训练完马上做两件事：**
    ```bash
    # 1) 恢复推理服务（原始权重），别让演示环境一直停着
-   ~/start_sft.sh
+   SFT_MAX_NEW=768 bash ~/yindun/tools/school_gpu_bringup.sh
    # 2) 把 LoRA 拷回自己电脑（在你电脑上执行）。平台一删容器，磁盘就清空了
-   scp -P 43998 -r zkpk@10.8.110.32:~/work/<名字>/out ./lora_backup/
+   scp -P 32666 -r zkpk@10.8.110.32:~/work/<名字>/out ./lora_backup/
    ```
 
 **验收：** `train.log` 里验证集 loss 在下降；`out/` 下有 `checkpoint-xxx/adapter_model.safetensors`。

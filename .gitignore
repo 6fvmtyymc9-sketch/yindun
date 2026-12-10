@@ -44,3 +44,6 @@ cloud/test/lora_20261123/r3/data/*.jsonl
 # Python
 __pycache__/
 *.pyc
+
+# 参赛 Word 表含队员及联系方式
+docs/submission/*.docx

@@ -1,5 +1,27 @@
 # 银盾 · 老年人反诈守护
 
+## 一眼看懂
+
+```mermaid
+flowchart LR
+    A["老人端 Android<br/>离线规则 + TinyBERT"] --> E["华为云 ECS<br/>业务与融合"]
+    E --> C["子女端 Android<br/>SSE 告警与回放"]
+    subgraph HC["华为云"]
+      E --> R["RDS for MySQL<br/>告警与事件"]
+      E --> D["DCS Redis<br/>限流计数"]
+      E --> SIS["SIS<br/>授权录音转写"]
+      SIS --> M["MaaS 第二票<br/>文本复审"]
+      M --> E
+    end
+    E -->|"加密隧道"| G["学校 GPU 第三票<br/>AntiFraud-SFT 听音频"]
+    G --> E
+    K["CodeArts 码道 + Skills"] -.->|"开通与部署"| E
+```
+
+冻结 TAF-200 中，三票融合推送 **96/100** 条诈骗录音，规则加第二票推送 **48/100** 条，三票的正常误报为 **0/100**。产品以 S2 及以上计推送。 [消融与数据来源](cloud/test/taf200_20261204/ablation.md)
+
+如何运行见 [部署说明](deploy/README.md)。
+
 一套装在两代人手机上的反诈系统：老人这台在**短信、微信、通话、手机银行**四个入口盯着，
 判定有风险就当场提醒老人、同时把情况推给子女这台。
 

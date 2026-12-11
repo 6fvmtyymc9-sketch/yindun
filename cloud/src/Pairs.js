@@ -118,7 +118,10 @@ function registerPairs(app, express) {
   app.use((req, res, next) => {
     req.yd = { role: 'anon', elderId: null };
     const eid = req.get('X-Yd-Elder');
-    const ctok = req.get('X-Yd-Child');
+    // 子女凭证有两种带法：请求头 X-Yd-Child，或查询串 ?ct=
+    // 为什么要有第二种：iPhone（及任何浏览器）里的 EventSource 不能设自定义请求头，
+    // 而 SSE 必须带凭证才能订阅非 demo 桶。查询串是浏览器唯一能带凭证的通道。
+    const ctok = req.get('X-Yd-Child') || req.query.ct || '';
     if (eid) {
       if (!pairs.checkElder(eid, req.get('X-Yd-Key'))) return res.status(401).json({ ok: false, msg: '老人端身份校验失败' });
       req.yd = { role: 'elder', elderId: eid };
@@ -158,10 +161,27 @@ function registerPairs(app, express) {
     res.json({ ok: true, elderId: req.yd.elderId, children: pairs.childCount(req.yd.elderId) });
   });
 
+  /* ---------- 本机出码（运维用） ----------
+     老人端 App 自己就能出码（装机向导第 7 步）。但真机的密钥只存在手机里，
+     云端只有哈希，出不了码 —— 演示/排障时需要在服务器上给指定设备出码，
+     否则每次都得把手机拿过来点一遍。
+     只允许本机或带管理员口令调用，不对公网开放。 */
+  app.post('/api/pair/dev-code', json, (req, res) => {
+    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+    const okAdmin = ADMIN ? req.get('X-Yd-Admin') === ADMIN : local;
+    if (!okAdmin) return res.status(403).json({ ok: false, msg: '仅限本机或管理员调用' });
+    const eid = String((req.body || {}).elderId || '').trim();
+    if (!/^[a-z0-9]{8,32}$/.test(eid)) return res.status(400).json({ ok: false, msg: 'elderId 不合法' });
+    if (!pairs.elders[eid]) return res.status(404).json({ ok: false, msg: '该老人设备未登记' });
+    res.json({ ok: true, elderId: eid, ...pairs.startCode(eid) });
+  });
+
   return {
     pairs,
     /** body 解析之后挂：body 里的 elderId 不能冒充别人 */
     guard(req, res, next) {
+      // 本机运维告警口由它自己校验来源（仅 127.0.0.1），不参与老人/子女身份
+      if (req.path.startsWith("/api/ops/")) return next();
       const want = (req.body && req.body.elderId) || req.query.elderId;
       if (req.yd.elderId) {
         if (req.body && typeof req.body === 'object') req.body.elderId = req.yd.elderId;

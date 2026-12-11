@@ -270,10 +270,7 @@ function buildStamp() {
   } catch (e) {
     return { error: String(e.message || e) };
   }
-  let pkgVer = '';
-  try { pkgVer = require('../package.json').version || ''; } catch (e) { pkgVer = ''; }
   return {
-    ver: pkgVer,                                                          // package.json 的版本号
     codeId: h.digest('hex').slice(0, 12),                                  // 代码内容指纹
     files: n,
     codeAt: newest ? new Date(newest).toISOString() : null,                // 最后一次改动
@@ -433,6 +430,31 @@ app.post('/api/alert', async (req, res) => {
   }
 });
 
+/* ---------- 运维告警（仅本机） ----------
+   第三票掉线等运维事件由 sft_watch.sh 每 5 分钟探测后调用。
+   不对公网开放，也不走老人/子女身份校验；只写固定运维桶 ops-watch，
+   避免污染 demo 演示数据。 */
+app.post("/api/ops/watch-alert", async (req, res) => {
+  const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
+  if (!local) return res.status(403).json({ ok: false, msg: "仅限本机调用" });
+  const b = req.body || {};
+  const level = b.level === "warn" ? "warn" : "watch";
+  const title = String(b.title || "").slice(0, 120);
+  const body = String(b.body || "").slice(0, 500);
+  if (!title && !body) return res.status(400).json({ ok: false, msg: "title 和 body 不能都为空" });
+  try {
+    const elderId = "ops-watch";
+    const id = await db.addAlert({ elderId, level, title, body, why: "", channel: "push" });
+    const d = new Date();
+    const hhmm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    pushTo(elderId, { type: "alert", alertId: id, level, title, body, summary: null, why: "", channel: "push", time: hhmm });
+    res.json({ ok: true, id, pushed: true });
+  } catch (e) {
+    console.error("[ops/watch-alert]", e);
+    res.status(500).json({ ok: false, msg: e.message });
+  }
+});
+
 // ---------- 子女端实时订阅 ----------
 app.get('/api/stream', (req, res) => {
   const elderId = req.query.elderId || 'demo';
@@ -450,7 +472,7 @@ app.get('/api/stream', (req, res) => {
     try { res.write(': ping\n\n'); } catch (e) { /* 忽略 */ }
   }, 15000);
 
-  req.on('close', () => {
+  res.on('close', () => {
     clearInterval(hb);
     const set = streams.get(elderId);
     if (set) set.delete(res);

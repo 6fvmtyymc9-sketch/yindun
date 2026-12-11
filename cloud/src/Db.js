@@ -165,7 +165,9 @@ class Db {
              FROM yd_alert WHERE elder_id=? ORDER BY id DESC LIMIT ?`,
           [elderId, Number(limit) || 20]
         );
-        return rows;
+        // 子女端历史回填按 alertId 解析，这里补一个同值别名，
+        // 否则 App 拿不到 id 会把整条时间线排反（最旧的显示在最前）
+        return rows.map(r => Object.assign({}, r, { alertId: r.id }));
       } catch (e) {
         console.warn('[Db] listAlerts 失败：', e.message);
       }

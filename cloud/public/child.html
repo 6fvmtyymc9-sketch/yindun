@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="银盾家人">
+<meta name="theme-color" content="#0e1420">
+<title>银盾家人</title>
+<link rel="apple-touch-icon" href="/child-icon-180.png">
+<style>
+:root{
+  --bg:#0e1420; --card:#182238; --line:#243352;
+  --fg:#eaf0ff; --dim:#93a3c2; --dim2:#6b7b9c;
+  --accent:#3d7dff; --accent2:#00c2a8;
+  --l1:#60a5fa; --l2:#3b82f6; --l3:#f59e0b; --l4:#ef4444; --l5:#991b1b;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  display:flex; flex-direction:column; overflow:hidden;
+  -webkit-text-size-adjust:100%;
+}
+body::before{
+  content:''; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:
+    radial-gradient(900px 480px at 15% -8%, rgba(61,125,255,.13), transparent 62%),
+    radial-gradient(800px 420px at 105% 108%, rgba(0,194,168,.10), transparent 60%);
+}
+
+/* ===== 顶栏 ===== */
+.hd{
+  flex-shrink:0; padding:calc(var(--safe-t) + 12px) 16px 12px;
+  background:rgba(14,20,32,.86); backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+  display:flex; align-items:center; gap:11px;
+}
+.logo{
+  width:38px; height:38px; border-radius:11px; flex:0 0 auto;
+  background:linear-gradient(145deg,#2f6bff,#00c2a8);
+  display:flex; align-items:center; justify-content:center; font-size:20px;
+  box-shadow:0 6px 16px rgba(61,125,255,.3);
+}
+.hd .t{flex:1; min-width:0}
+.hd .t b{display:block; font-size:15.5px; font-weight:700; letter-spacing:.3px}
+.hd .t span{display:block; font-size:11.5px; color:var(--dim); margin-top:2px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.live{
+  display:flex; align-items:center; gap:5px; flex-shrink:0;
+  font-size:11px; color:var(--dim); padding:5px 9px;
+  border:1px solid var(--line); border-radius:20px; background:rgba(255,255,255,.03);
+}
+.live i{width:7px; height:7px; border-radius:50%; background:var(--dim2); flex:0 0 auto}
+.live.on i{background:#22c55e; box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+.live.off i{background:#ef4444}
+
+/* ===== 主体 ===== */
+.body{flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px 14px calc(var(--safe-b) + 20px)}
+
+/* ===== 配对卡片 ===== */
+.pair{
+  background:var(--card); border:1px solid var(--line); border-radius:16px;
+  padding:20px 16px; margin-bottom:14px; text-align:center;
+}
+.pair .ttl{font-size:16px; font-weight:700; margin-bottom:6px}
+.pair .desc{font-size:12.5px; color:var(--dim); line-height:1.75; margin-bottom:16px;
+  overflow-wrap:anywhere; word-break:break-word}
+.pair .desc b{color:var(--accent2)}
+.boxes{display:flex; gap:6px; justify-content:center; margin-bottom:14px}
+/* 宽度必须自适应而不是写死 42px —— iPhone SE 是 375pt，
+   6 个固定 42px 加间距在窄屏上会顶出屏幕右边。改成 flex 均分。 */
+.boxes input{
+  flex:1 1 0; min-width:0; max-width:48px; height:52px;
+  text-align:center; font-size:22px; font-weight:700;
+  font-family:inherit; color:var(--fg); background:#0b1220;
+  border:1.5px solid var(--line); border-radius:10px; outline:none;
+  transition:border-color .15s;
+}
+.boxes input:focus{border-color:var(--accent)}
+.btn{
+  display:block; width:100%; text-align:center; text-decoration:none;
+  background:linear-gradient(135deg,#2f6bff,#00c2a8); color:#fff;
+  font-size:15.5px; font-weight:700; padding:14px; border-radius:13px; border:none;
+  font-family:inherit; cursor:pointer; box-shadow:0 8px 22px rgba(47,107,255,.28);
+}
+.btn:active{transform:scale(.985); opacity:.9}
+.btn.ghost{
+  background:none; border:1px solid var(--line); box-shadow:none;
+  color:var(--dim); font-size:13px; font-weight:500; padding:11px; margin-top:9px;
+}
+.msg{font-size:12.5px; margin-top:12px; line-height:1.7; min-height:18px}
+.msg.good{color:#4ade80}
+.msg.bad{color:#f87171}
+.msg.dim{color:var(--dim2)}
+
+/* ===== 已配对头部 ===== */
+.bound{
+  display:flex; align-items:center; gap:11px; margin-bottom:13px;
+  background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 13px;
+}
+.bound .ava{
+  width:38px; height:38px; border-radius:11px; flex:0 0 auto;
+  background:linear-gradient(145deg,#3d7dff,#00c2a8);
+  display:flex; align-items:center; justify-content:center; font-size:19px;
+}
+.bound .b{flex:1; min-width:0}
+.bound .b b{display:block; font-size:14.5px}
+.bound .b span{display:block; font-size:11.5px; color:var(--dim); margin-top:2px}
+.bound .un{
+  flex-shrink:0; font-size:11.5px; color:var(--dim2);
+  border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:none;
+  font-family:inherit; cursor:pointer;
+}
+
+/* ===== 干预条 ===== */
+.acts{display:flex; gap:9px; margin-bottom:14px}
+.acts .btn{padding:13px; font-size:14px}
+
+/* ===== 预警流 ===== */
+.alerts{display:flex; flex-direction:column; gap:9px}
+.empty{
+  text-align:center; color:var(--dim2); font-size:12.5px;
+  padding:52px 20px; line-height:2;
+}
+.al{
+  background:var(--card); border:1px solid var(--line); border-radius:13px;
+  padding:12px 13px 12px 15px; position:relative; overflow:hidden;
+  animation:slide .32s ease;
+}
+.al::before{content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--l1)}
+.al.l3::before{background:var(--l3)} .al.l4::before{background:var(--l4)} .al.l5::before{background:#dc2626}
+.al .h{display:flex; align-items:baseline; gap:8px; margin-bottom:6px}
+.al .lv{
+  font-size:10px; font-weight:700; padding:2px 7px; border-radius:6px;
+  background:rgba(96,165,250,.16); color:#93c5fd; flex-shrink:0;
+}
+.al.l3 .lv{background:rgba(245,158,12,.18); color:#fbbf24}
+.al.l4 .lv{background:rgba(239,68,68,.2); color:#fca5a5}
+.al.l5 .lv{background:rgba(220,38,38,.32); color:#fca5a5}
+.al .ttl{font-size:14px; font-weight:700; flex:1; line-height:1.5; min-width:0;
+  overflow-wrap:anywhere; word-break:break-word}
+.al .tm{font-size:10.5px; color:var(--dim2); flex-shrink:0}
+.al .bd{font-size:12.5px; color:#c8d4ea; line-height:1.75; overflow-wrap:anywhere}
+.al .wy{
+  font-size:11px; color:var(--dim); margin-top:7px;
+  padding-top:7px; border-top:1px dashed var(--line); line-height:1.65;
+}
+.al .ai{
+  margin-top:8px; padding:8px 10px; border-radius:9px;
+  background:rgba(0,194,168,.08); border-left:2px solid var(--accent2);
+  font-size:11.5px; color:#c8d4ea; line-height:1.7;
+}
+.al .ai b{color:var(--accent2); font-size:10px; letter-spacing:.5px; display:block; margin-bottom:2px}
+.al.new{box-shadow:0 0 0 1.5px rgba(61,125,255,.55), 0 10px 26px rgba(61,125,255,.16)}
+
+@keyframes slide{from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none}}
+
+.toast{
+  position:fixed; left:50%; bottom:calc(var(--safe-b) + 24px); transform:translateX(-50%);
+  background:rgba(24,34,56,.97); border:1px solid var(--line); border-radius:12px;
+  padding:11px 17px; font-size:13px; z-index:60; opacity:0; pointer-events:none;
+  transition:opacity .25s; max-width:86vw; text-align:center; line-height:1.6;
+}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+
+<div class="hd">
+  <div class="logo">🛡️</div>
+  <div class="t">
+    <b id="hdName">银盾家人</b>
+    <span id="hdSub">正在连接…</span>
+  </div>
+  <div class="live" id="live"><i></i><span id="liveTx">连接中</span></div>
+</div>
+
+<div class="body" id="body">
+  <!-- 未配对：显示配对界面 -->
+  <div id="pairView">
+    <div class="pair">
+      <div class="ttl">🔗 绑定老人的手机</div>
+      <div class="desc">
+        打开老人手机上的「银盾」App<br>
+        走到 <b>装机引导 → 子女端配对</b>，点「获取配对码」<br>
+        把 6 位数字填在下面
+      </div>
+      <div class="boxes" id="boxes">
+        <input type="tel" inputmode="numeric" maxlength="1" autocomplete="off">
+        <input type="tel" inputmode="numeric" maxlength="1" autocomplete="off">
+        <input type="tel" inputmode="numeric" maxlength="1" autocomplete="off">
+        <input type="tel" inputmode="numeric" maxlength="1" autocomplete="off">
+        <input type="tel" inputmode="numeric" maxlength="1" autocomplete="off">
+        <input type="tel" inputmode="numeric" maxlength="1" autocomplete="off">
+      </div>
+      <button class="btn" id="pairBtn">绑定</button>
+      <button class="btn ghost" id="demoBtn">先看演示数据（不绑定）</button>
+      <div class="msg dim" id="pairMsg"></div>
+    </div>
+  </div>
+
+  <!-- 已配对 -->
+  <div id="boundView" style="display:none">
+    <div class="bound">
+      <div class="ava">👵</div>
+      <div class="b">
+        <b id="bName">老人的守护动态</b>
+        <span id="bId"></span>
+      </div>
+      <button class="un" id="unBtn">解绑</button>
+    </div>
+    <div class="acts">
+      <button class="btn" id="nudgeBtn">👩 立即提醒</button>
+      <button class="btn ghost" id="lockBtn" style="margin-top:0">⛔ 锁定转账 30 分钟</button>
+    </div>
+    <div class="alerts" id="alerts">
+      <div class="empty" id="empty">🛡️ 手机很平静<br>有异常会立刻推到这里</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* ==========================================================================
+   银盾家人 —— iPhone 子女端
+   --------------------------------------------------------------------------
+   为什么是网页而不是 App：子女用 iPhone，装不了安卓 APK。
+   Safari 打开这个页面 → 输老人手机上的 6 位配对码 → 就绑上了，
+   还能「添加到主屏幕」，图标跟 App 一样。
+
+   两条订阅路径：
+   · 配对后：带凭证订阅真机数据（/api/stream?ct=<token>）
+   · 未配对：看公开演示桶 demo（任何人可看，不需要凭证）
+   EventSource 不能设自定义请求头，所以凭证走查询串 —— 云端 Pairs.js 已支持。
+   ========================================================================== */
+
+var LS_KEY = 'yd.child.session';
+var API = location.origin;
+var sess = null;          // {token, elderId}
+var es = null;            // EventSource
+var seen = {};            // 已显示的 alertId，去重
+var audioCtx = null;
+
+/* ---------- 小工具 ---------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function toast(t, ms){
+  var el = $('toast');
+  el.textContent = t; el.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function(){ el.classList.remove('on'); }, ms||2600);
+}
+function setLive(on, txt){
+  var el = $('live');
+  el.className = 'live ' + (on ? 'on' : 'off');
+  $('liveTx').textContent = txt || (on ? '实时' : '离线');
+}
+function now(){
+  var d = new Date();
+  function p(n){ return n<10 ? '0'+n : ''+n; }
+  return p(d.getHours())+':'+p(d.getMinutes());
+}
+
+/* ---------- 提示音：iOS 必须先有用户手势才准播 ---------- */
+function beep(){
+  try{
+    if(!audioCtx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      audioCtx = new AC();
+    }
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(880, audioCtx.currentTime);
+    o.frequency.setValueAtTime(1180, audioCtx.currentTime + 0.13);
+    g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.22, audioCtx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.34);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.36);
+  }catch(e){ /* 静默 */ }
+}
+if(window.navigator && navigator.vibrate) navigator.vibrate([160,90,160]);
+
+/* ---------- 会话存取 ---------- */
+function loadSess(){
+  try{ sess = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); }catch(e){ sess = null; }
+  if(sess && !sess.token) sess = null;
+  return sess;
+}
+function saveSess(s){
+  sess = s;
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+}
+function clearSess(){
+  sess = null;
+  try{ localStorage.removeItem(LS_KEY); }catch(e){}
+}
+
+/* ---------- 请求 ---------- */
+function hdrs(extra){
+  var h = extra || {};
+  if(sess && sess.token) h['X-Yd-Child'] = sess.token;
+  return h;
+}
+function api(path, opt){
+  opt = opt || {};
+  var o = {};
+  for(var k in opt) o[k] = opt[k];
+  o.headers = hdrs(o.headers);
+  o.cache = 'no-store';
+  return fetch(API + path, o).then(function(r){
+    return r.json().catch(function(){ return {}; });
+  });
+}
+
+/* ---------- 界面切换 ---------- */
+function showBound(b){
+  $('pairView').style.display  = b ? 'none' : '';
+  $('boundView').style.display = b ? '' : 'none';
+  $('hdName').textContent = b ? '银盾家人' : '银盾家人';
+  $('hdSub').textContent   = b ? '守护动态实时推送' : '还没有绑定设备';
+  if(b){
+    $('bName').textContent = '老人的守护动态';
+    $('bId').textContent   = '设备编号 ' + (sess.elderId || '');
+  }
+}
+
+/* ---------- 订阅实时推送 ---------- */
+function subscribe(){
+  if(es){ try{ es.close(); }catch(e){} es = null; }
+  var url = sess && sess.token
+    ? (API + '/api/stream?ct=' + encodeURIComponent(sess.token))
+    : (API + '/api/stream?elderId=demo');
+  try{
+    es = new EventSource(url);
+  }catch(e){
+    setLive(false, '无法连接'); return;
+  }
+  es.onopen = function(){
+    setLive(true, '实时');
+    loadHistory();
+  };
+  es.onmessage = function(ev){
+    var m;
+    try{ m = JSON.parse(ev.data); }catch(e){ return; }
+    if(m.type === 'alert'){ onAlert(m, true); }
+  };
+  es.onerror = function(){
+    var closed = es && es.readyState === 2;   // 2 = CLOSED
+    setLive(false, closed ? '连接已关闭' : '重连中');
+    if(closed){
+      // 凭证可能已失效（老人端重装 / 云端清了配对）—— 退回去重新配对
+      if(sess && sess.token){
+        api('/api/alerts?limit=1').then(function(r){
+          if(r && r.ok === false && /失效|重新配对/.test(r.msg||'')) {
+            clearSess(); showBound(false); setLive(false,'需重新配对');
+            $('pairMsg').className = 'msg bad';
+            $('pairMsg').textContent = '配对已失效，请重新获取配对码';
+          }
+        });
+      }
+    }
+  };
+}
+
+/* ---------- 历史回填 ---------- */
+function loadHistory(){
+  var path = sess && sess.token
+    ? '/api/alerts?limit=20'
+    : '/api/alerts?elderId=demo&limit=20';
+  api(path).then(function(r){
+    if(!r || !Array.isArray(r.list)) return;
+    r.list.slice().reverse().forEach(function(a){ onAlert(a, false); });
+  });
+}
+
+/* ---------- 预警上屏 ---------- */
+var LV_CLS = {none:'l1', watch:'l1', warn:'l4', high:'l4', block:'l5'};
+var LV_TAG = {l1:'留意', l2:'留意', l3:'警惕', l4:'高危', l5:'拦截'};
+var LV_ICO = {l1:'📞', l3:'⚠️', l4:'⚠️', l5:'🛑'};
+
+function onAlert(a, isNew){
+  if(!a) return;
+  var id = (a.alertId != null) ? a.alertId : a.id;
+  if(id != null){
+    if(seen[id]) return;
+    seen[id] = 1;
+  }
+  var cls = LV_CLS[a.level] || 'l1';
+  var box = $('alerts');
+  var em = $('empty'); if(em) em.remove();
+
+  var d = document.createElement('div');
+  d.className = 'al ' + cls + (isNew ? ' new' : '');
+  var tag = LV_TAG[cls] || '提醒';
+  var h = '<div class="h"><span class="lv">' + tag + '</span>'
+        + '<span class="ttl">' + (LV_ICO[cls]||'📞') + ' ' + esc(a.title) + '</span>'
+        + '<span class="tm">' + now() + '</span></div>'
+        + '<div class="bd">' + esc(a.body) + '</div>';
+  if(a.why)   h += '<div class="wy">判断依据：' + esc(a.why) + '</div>';
+  if(a.summary) h += '<div class="ai"><b>AI 摘要</b>' + esc(a.summary) + '</div>';
+  d.innerHTML = h;
+
+  box.insertBefore(d, box.firstChild);
+  if(isNew){
+    beep();
+    if(navigator.vibrate) navigator.vibrate([180,80,180]);
+    toast('🔔 ' + (a.title || '新的守护提醒'), 3400);
+    setTimeout(function(){ d.classList.remove('new'); }, 2600);
+  }
+  // 最多留 60 条
+  while(box.children.length > 60) box.removeChild(box.lastChild);
+}
+
+/* ---------- 配对 ---------- */
+function codeFromInputs(){
+  var v = '';
+  var bs = $('boxes').querySelectorAll('input');
+  for(var i=0;i<bs.length;i++) v += (bs[i].value || '').trim();
+  return v.replace(/\s+/g,'');
+}
+function doPair(){
+  var code = codeFromInputs();
+  var msg = $('pairMsg');
+  if(!/^\d{6}$/.test(code)){
+    msg.className = 'msg bad'; msg.textContent = '配对码是 6 位数字，请核对后重新输入'; return;
+  }
+  msg.className = 'msg dim'; msg.textContent = '正在绑定…';
+  $('pairBtn').disabled = true;
+  api('/api/pair/claim', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({code: code})
+  }).then(function(r){
+    $('pairBtn').disabled = false;
+    if(!r || !r.ok){
+      msg.className = 'msg bad';
+      msg.textContent = (r && r.msg) ? r.msg : '绑定失败，请稍后重试';
+      return;
+    }
+    saveSess({token: r.token, elderId: r.elderId});
+    msg.className = 'msg good';
+    msg.textContent = '✓ 绑定成功，正在接收推送…';
+    showBound(true);
+    setTimeout(function(){
+      msg.textContent = '';
+      subscribe();
+    }, 400);
+  }).catch(function(){
+    $('pairBtn').disabled = false;
+    msg.className = 'msg bad'; msg.textContent = '网络异常，请检查网络后重试';
+  });
+}
+function doUnbind(){
+  if(!confirm('解绑后将收不到这台手机的守护提醒，确定？')) return;
+  clearSess();
+  seen = {};
+  $('alerts').innerHTML = '<div class="empty" id="empty">🛡️ 手机很平静<br>有异常会立刻推到这里</div>';
+  showBound(false);
+  subscribe();
+  toast('已解绑');
+}
+
+/* ---------- 远程干预 ---------- */
+function command(action, minutes){
+  if(!sess || !sess.token){
+    toast('未绑定设备，不能下达指令'); return;
+  }
+  api('/api/command', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({action: action, minutes: minutes || 30, from: '家人', elderId: sess.elderId})
+  }).then(function(r){
+    toast(r && r.ok ? (r.msg || '已下达') : ((r && r.msg) || '下达失败'));
+  }).catch(function(){ toast('网络异常，指令未送达'); });
+}
+
+/* ---------- 输入框：自动跳格 + 粘贴整段 ---------- */
+function bindBoxes(){
+  var bs = $('boxes').querySelectorAll('input');
+  for(var i=0;i<bs.length;i++){
+    (function(idx, el){
+      el.addEventListener('input', function(){
+        el.value = (el.value || '').replace(/\D/g,'').slice(0,1);
+        if(el.value && idx < bs.length-1) bs[idx+1].focus();
+        if(codeFromInputs().length === 6) $('pairMsg').textContent = '';
+      });
+      el.addEventListener('keydown', function(e){
+        if(e.key === 'Backspace' && !el.value && idx > 0) bs[idx-1].focus();
+      });
+      el.addEventListener('paste', function(e){
+        e.preventDefault();
+        var txt = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g,'').slice(0,6);
+        for(var k=0;k<6;k++) bs[k].value = txt[k] || '';
+        if(txt.length) bs[Math.min(txt.length,5)].focus();
+      });
+    })(i, bs[i]);
+  }
+}
+
+/* ---------- 启动 ---------- */
+function boot(){
+  bindBoxes();
+  $('pairBtn').addEventListener('click', doPair);
+  $('unBtn').addEventListener('click', doUnbind);
+  $('nudgeBtn').addEventListener('click', function(){ command('nudge'); });
+  $('lockBtn').addEventListener('click', function(){ command('lock', 30); });
+  $('demoBtn').addEventListener('click', function(){
+    clearSess(); seen = {};
+    $('alerts').innerHTML = '<div class="empty" id="empty">🛡️ 手机很平静<br>有异常会立刻推到这里</div>';
+    showBound(true);
+    $('bName').textContent = '演示数据';
+    $('bId').textContent   = '公开演示桶（未绑定真机）';
+    subscribe();
+  });
+
+  var s = loadSess();
+  if(s){
+    showBound(true);
+    subscribe();
+  }else{
+    showBound(false);
+    setLive(false, '未配对');
+    /* 录屏/运维快捷绑定：链接里带 ?code=123456 直接兑换凭证，省掉手动输入。
+       配对码仍是一次性、10 分钟有效，和手动输入走同一个 /api/pair/claim，安全等级不变。 */
+    var auto = '';
+    try{ auto = (new URLSearchParams(location.search).get('code') || '').replace(/\D/g, ''); }catch(e){}
+    if(auto.length === 6){
+      $('pairMsg').className = 'msg dim';
+      $('pairMsg').textContent = '正在绑定…';
+      api('/api/pair/claim', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({code: auto})
+      }).then(function(r){
+        if(!r || !r.ok){
+          $('pairMsg').className = 'msg bad';
+          $('pairMsg').textContent = (r && r.msg) ? r.msg : '绑定失败，请重新获取配对码';
+          return;
+        }
+        saveSess({token: r.token, elderId: r.elderId});
+        $('pairMsg').className = 'msg good';
+        $('pairMsg').textContent = '✓ 绑定成功，正在接收推送…';
+        showBound(true);
+        setTimeout(function(){ $('pairMsg').textContent = ''; subscribe(); }, 300);
+      }).catch(function(){
+        $('pairMsg').className = 'msg bad';
+        $('pairMsg').textContent = '网络异常，请检查后重试';
+      });
+    }
+  }
+}
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+</script>
+</body>
+</html>

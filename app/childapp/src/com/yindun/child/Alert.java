@@ -43,12 +43,20 @@ public class Alert {
         // 「服务端要不要顺手给子女打个电话」，不是「这条事来自哪个入口」。
         // 拿它当标签会出现「妈妈接到陌生来电」被标成"消息"这种笑话。
         // 所以按标题正文里的词判断来源 —— 这些文案是我们自己写的，措辞固定，判得准。
-        String t = (title == null ? "" : title) + (body == null ? "" : body);
+        // 先只看标题：正文现在会引用短信原文，原文里一句「加客服微信」
+        // 就会把一条短信错标成微信。标题判不出来再连正文一起看。
+        String w = channelIn(title == null ? "" : title);
+        if (w != null) return w;
+        w = channelIn((title == null ? "" : title) + (body == null ? "" : body));
+        return w != null ? w : isCall() ? "电话" : "消息";
+    }
+
+    private static String channelIn(String t) {
         if (t.contains("微信")) return "微信";
         if (t.contains("短信")) return "短信";
         if (t.contains("通话") || t.contains("来电") || t.contains("电话")) return "电话";
         if (t.contains("银行") || t.contains("转账")) return "转账";
-        return isCall() ? "电话" : "消息";
+        return null;
     }
 
     /** 等级排序权重，越大越急 */

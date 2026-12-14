@@ -70,13 +70,13 @@ public class DrillReceiver extends BroadcastReceiver {
         if (hasCase) {
             b.setContentTitle("上次那通「" + type + "」，陪您再练一遍")
              .setContentText("同样的话术换个说法还会再来。3 分钟，练到您能一眼识破。")
-             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+             .setSmallIcon(R.drawable.ic_target).setColor(GuardUi.BRAND)
              .setAutoCancel(true)
              .setContentIntent(pi);
         } else {
             b.setContentTitle("该做一次反诈演练了")
              .setContentText("3 分钟，练一练怎么对付骗子。练过的老人，被骗的概率低很多。")
-             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+             .setSmallIcon(R.drawable.ic_target).setColor(GuardUi.BRAND)
              .setAutoCancel(true)
              .setContentIntent(pi);
         }

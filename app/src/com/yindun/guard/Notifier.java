@@ -96,7 +96,7 @@ public class Notifier {
 
         return b.setContentTitle("银盾守护中")
                 .setContentText("正在看着陌生号码和动钱的 App")
-                .setSmallIcon(android.R.drawable.ic_lock_lock)
+                .setSmallIcon(R.drawable.ic_shield).setColor(GuardUi.BRAND)
                 .setOngoing(true)              // 划不掉
                 .setContentIntent(pi)
                 .build();
@@ -141,10 +141,15 @@ public class Notifier {
                 ? new Notification.Builder(ctx, CHANNEL_ID)
                 : new Notification.Builder(ctx);
 
-        Notification n = b.setContentTitle(title)
-                .setContentText(body)
-                .setStyle(new Notification.BigTextStyle().bigText(body))
-                .setSmallIcon(android.R.drawable.stat_sys_warning)
+        // 旧版家人角色的本地通知也使用日常用语。上报仍使用原始标题和正文。
+        String shownTitle = "妈妈收到一条短信，AI 觉得可疑".equals(title) ? "妈妈收到一条可疑短信" : title;
+        String shownBody = body == null ? "" : body.replaceFirst("^AI 复核判定为可疑：", "复核发现可疑内容：")
+                .replace("规则没命中关键词；端侧小模型判为可疑", "短信内容可疑")
+                .replace("端侧小模型判为可疑", "短信内容可疑");
+        Notification n = b.setContentTitle(shownTitle)
+                .setContentText(shownBody)
+                .setStyle(new Notification.BigTextStyle().bigText(shownBody))
+                .setSmallIcon(R.drawable.ic_warning).setColor(blocking ? GuardUi.BAD : GuardUi.WARN)
                 .setAutoCancel(true)
                 .setOngoing(blocking)
                 .setContentIntent(pi)
@@ -225,7 +230,7 @@ public class Notifier {
         Notification n = b.setContentTitle("这条短信有问题")
                 .setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body))
-                .setSmallIcon(android.R.drawable.stat_sys_warning)
+                .setSmallIcon(R.drawable.ic_mail).setColor(GuardUi.BAD)
                 .setAutoCancel(true)
                 .setContentIntent(pi)
                 .build();

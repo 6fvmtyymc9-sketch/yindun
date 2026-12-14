@@ -1,10 +1,10 @@
 package com.yindun.guard;
 
+import static com.yindun.guard.GuardUi.*;
+
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -351,7 +351,7 @@ public class Shield {
             wmRef = wm;
             lpRef = lp;
             shakeBaseX = 0;
-            shakeAmpPx = dp(ctx, 10);
+            shakeAmpPx = dp(ctx, 8);
 
             Log.i(TAG, "屏幕已盖住");
 
@@ -449,87 +449,35 @@ public class Shield {
         }
     };
 
-    /**
-     * 红屏布局：底下一层 AlarmView 画警报动效，上面一层是文字和按钮。
-     *
-     * 【设计】深红底 + 防护罩（雷达扫描、冲击波、HUD 角标），和首页的盾牌圆环同一图形。
-     * "打给女儿"是全屏唯一的白色实心块 —— 一眼就知道该按哪里。
-     */
+    /** 纯色拦截页。拨号和退出操作保留原来的标签和回调。 */
     private static View build(final Context ctx, String title, String number, String sub) {
         final FrameLayout outer = new FrameLayout(ctx);
-        AlarmView.addBackground(ctx, outer);     // 全屏警报底层（静态图 + 图层动画）
-
-        LinearLayout root = new LinearLayout(ctx);
-        root.setOrientation(LinearLayout.VERTICAL);
+        AlarmView.addBackground(ctx, outer);
+        LinearLayout root = column(ctx);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setClipChildren(false);
-        int pad = dp(ctx, 24);
-        root.setPadding(pad, dp(ctx, 40), pad, dp(ctx, 30));
-
-        // ---------- 顶栏：闪烁红点 + 银盾已拦截 ｜ 威胁等级 ----------
-        LinearLayout top = new LinearLayout(ctx);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        View dot = new View(ctx);
-        GradientDrawable dotBg = new GradientDrawable();
-        dotBg.setShape(GradientDrawable.OVAL);
-        dotBg.setColor(0xFFFF5A45);
-        dot.setBackground(dotBg);
-        top.addView(dot, new LinearLayout.LayoutParams(dp(ctx, 9), dp(ctx, 9)));
-        android.animation.ObjectAnimator blink = android.animation.ObjectAnimator.ofFloat(dot, "alpha", 1f, 0.25f);
-        blink.setDuration(600);
-        blink.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-        blink.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-        blink.start();
-        TextView brand = text(ctx, "银盾 · 风险拦截", 15, 0xE6FFFFFF, true);
-        brand.setLetterSpacing(0.12f);
-        LinearLayout.LayoutParams pBrand = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        pBrand.leftMargin = dp(ctx, 8);
-        top.addView(brand, pBrand);
-        TextView lv = text(ctx, sub == null ? "风险等级 4 / 4" : "家人远程锁定", 12, 0xD9FFD6D0, true);
-        lv.setLetterSpacing(0.12f);
-        GradientDrawable lvBg = new GradientDrawable();
-        lvBg.setCornerRadius(dp(ctx, 6));
-        lvBg.setStroke(dp(ctx, 1), 0x73FF8C78);
-        lv.setBackground(lvBg);
-        lv.setPadding(dp(ctx, 8), dp(ctx, 3), dp(ctx, 8), dp(ctx, 3));
-        top.addView(lv);
-        root.addView(top, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        // ---------- 中央防护罩（唯一逐帧重画的区域）----------
-        final View core = new AlarmView.Core(ctx);
-        LinearLayout.LayoutParams pCore = new LinearLayout.LayoutParams(dp(ctx, 250), dp(ctx, 250));
-        pCore.topMargin = dp(ctx, 18);
-        root.addView(core, pCore);
-
-        // ---------- 主标题（发光呼吸）----------
-        String t = title == null ? "请暂停操作" : title;
-        final TextView t1 = text(ctx, t, t.length() <= 5 ? 56 : 36, 0xFFFFFFFF, true);
+        int pad = dp(ctx, EDGE);
+        root.setPadding(pad, dp(ctx, 40), pad, dp(ctx, 32));
+        LinearLayout top = row(ctx);
+        top.addView(label(ctx, "银盾 · 风险拦截", SECTION, CARD, BOLD),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        top.addView(tag(ctx, sub == null ? "已拦截" : "家人远程锁定", BAD));
+        root.addView(top);
+        LinearLayout.LayoutParams mark = new LinearLayout.LayoutParams(dp(ctx, 72), dp(ctx, 72));
+        mark.topMargin = dp(ctx, 32);
+        root.addView(AlarmView.warning(ctx), mark);
+        TextView t1 = label(ctx, title == null ? "请暂停操作" : title, STATUS, CARD, BOLD);
         t1.setGravity(Gravity.CENTER);
-        t1.setLetterSpacing(t.length() <= 5 ? 0.1f : 0.02f);
-        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        p1.topMargin = dp(ctx, 10);
-        root.addView(t1, p1);
-        android.animation.ValueAnimator glow = android.animation.ValueAnimator.ofFloat(4f, 22f);
-        glow.setDuration(800);
-        glow.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-        glow.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-        glow.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
-            @Override
-            public void onAnimationUpdate(android.animation.ValueAnimator a) {
-                t1.setShadowLayer(dp(ctx, 1) * (Float) a.getAnimatedValue(), 0, 0, 0xE6FF6E5A);
-            }
-        });
-        glow.start();
+        t1.setPadding(0, dp(ctx, 16), 0, 0);
+        root.addView(t1);
 
         // ---------- 原因 + 号码 ----------
-        TextView t2 = text(ctx, sub == null ? "当前通话疑似诈骗" : sub, 23, 0xFFFFFFFF, true);
+        TextView t2 = text(ctx, sub == null ? "当前通话疑似诈骗" : sub, SECTION, CARD, true);
         t2.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         p2.topMargin = dp(ctx, 12);
         root.addView(t2, p2);
         if (number != null && number.length() > 0) {
-            TextView t3 = text(ctx, NumberInfo.pretty(number) + " · 不在通讯录里", 17, 0xD1FFE1DC, false);
+            TextView t3 = text(ctx, NumberInfo.pretty(number) + " · 不在通讯录里", BODY, BAD_BG, false);
             t3.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             p3.topMargin = dp(ctx, 8);
@@ -542,20 +490,8 @@ public class Shield {
         final Button btn = new Button(ctx);
         btn.setTag("dial");          // updateButtonText 靠这个 tag 认人
         btn.setText("呼叫女儿");
-        btn.setAllCaps(false);
-        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        btn.setTextColor(0xFF9E1C15);
-        btn.setTypeface(null, android.graphics.Typeface.BOLD);
-        GradientDrawable btnBg = new GradientDrawable();
-        btnBg.setColor(Color.WHITE);
-        btnBg.setCornerRadius(dp(ctx, 24));
-        btn.setBackground(btnBg);
-        btn.setStateListAnimator(null);
-        FrameLayout btnBox = new FrameLayout(ctx);
-        btnBox.setClipChildren(false);
-        btnBox.addView(AlarmView.callPulse(ctx), new FrameLayout.LayoutParams(-1, -1));   // 按钮外扩散光
-        btnBox.addView(btn, new FrameLayout.LayoutParams(-1, -1));
-        root.addView(btnBox, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 82)));
+        AlarmView.action(btn, true);
+        root.addView(btn, new LinearLayout.LayoutParams(-1, dp(ctx, 60)));
         btn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -569,22 +505,23 @@ public class Shield {
         cd.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout track = new FrameLayout(ctx);
         GradientDrawable trackBg = new GradientDrawable();
-        trackBg.setColor(0x2EFFFFFF);
+        trackBg.setColor(CARD);
+        trackBg.setAlpha(64);
         trackBg.setCornerRadius(dp(ctx, 3));
         track.setBackground(trackBg);
         View bar = new View(ctx);
-        GradientDrawable barBg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFFFFFFFF, 0xFFFFC9C1});
+        GradientDrawable barBg = shape(ctx, CARD, 4, 0);
         barBg.setCornerRadius(dp(ctx, 3));
         bar.setBackground(barBg);
         bar.setPivotX(0);
         track.addView(bar, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(ctx, 6)));
         cd.addView(track, new LinearLayout.LayoutParams(0, dp(ctx, 6), 1f));
-        TextView cdTv = text(ctx, "6 秒后自动呼叫女儿", 16, 0xEBFFEBE8, false);
+        TextView cdTv = text(ctx, "6 秒后自动呼叫女儿", NOTE, CARD, false);
         LinearLayout.LayoutParams pCdTv = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         pCdTv.leftMargin = dp(ctx, 12);
         cd.addView(cdTv, pCdTv);
         LinearLayout.LayoutParams pCd = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        pCd.topMargin = dp(ctx, 14);
+        pCd.topMargin = dp(ctx, 12);
         root.addView(cd, pCd);
         countTv = cdTv;
         countBar = bar;
@@ -622,18 +559,9 @@ public class Shield {
             final Button hangBtn = new Button(ctx);
             hangBtn.setTag("hangup");
             hangBtn.setText("挂断这通电话");
-            hangBtn.setAllCaps(false);
-            hangBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
-            hangBtn.setTextColor(0xFFFFFFFF);
-            hangBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-            GradientDrawable hangBg = new GradientDrawable();
-            hangBg.setColor(0x1FFFFFFF);
-            hangBg.setCornerRadius(dp(ctx, 20));
-            hangBg.setStroke(dp(ctx, 2), 0xF2FFFFFF);   // 比"停止振动"更亮：这是真正解决问题的那个
-            hangBtn.setBackground(hangBg);
-            hangBtn.setStateListAnimator(null);
+            AlarmView.action(hangBtn, false);
             LinearLayout.LayoutParams ph = new LinearLayout.LayoutParams(0, dp(ctx, 62), 1.15f);
-            ph.rightMargin = dp(ctx, 10);
+            ph.rightMargin = dp(ctx, 8);
             exits.addView(hangBtn, ph);
             hangBtn.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -703,21 +631,12 @@ public class Shield {
         final Button stopBtn = new Button(ctx);
         stopBtn.setTag("stop");
         stopBtn.setText("停止振动");
-        stopBtn.setAllCaps(false);
-        stopBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, canHangup ? 19 : 20);
-        stopBtn.setTextColor(0xFFFFFFFF);
-        stopBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-        GradientDrawable stopBg = new GradientDrawable();
-        stopBg.setColor(0x0DFFFFFF);
-        stopBg.setCornerRadius(dp(ctx, 20));
-        stopBg.setStroke(dp(ctx, 2), 0x99FFBEB4);
-        stopBtn.setBackground(stopBg);
-        stopBtn.setStateListAnimator(null);
+        AlarmView.action(stopBtn, false);
         exits.addView(stopBtn, canHangup
                 ? new LinearLayout.LayoutParams(0, dp(ctx, 62), 1f)
                 : new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 60)));
         LinearLayout.LayoutParams pe = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        pe.topMargin = dp(ctx, 18);
+        pe.topMargin = dp(ctx, 16);
         root.addView(exits, pe);
         stopBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -745,15 +664,17 @@ public class Shield {
         } else {
             footText = "此界面由银盾安全防护触发\n2 分钟后自动关闭";
         }
-        TextView foot = text(ctx, footText, 16, 0xBFFFE1DC, false);
+        TextView foot = text(ctx, footText, NOTE, BAD_BG, false);
         foot.setGravity(Gravity.CENTER);
         foot.setLineSpacing(dp(ctx, 4), 1f);
         LinearLayout.LayoutParams pf = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        pf.topMargin = dp(ctx, 18);
+        pf.topMargin = dp(ctx, 16);
         root.addView(foot, pf);
 
-        outer.addView(root, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(ctx);
+        scroll.setFillViewport(true);
+        scroll.addView(root, new FrameLayout.LayoutParams(-1, -2));
+        outer.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         shakeTarget = root;
 
         return outer;

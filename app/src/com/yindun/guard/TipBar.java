@@ -1,11 +1,11 @@
 package com.yindun.guard;
 
+import static com.yindun.guard.GuardUi.*;
+
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -109,60 +109,27 @@ public class TipBar {
 
         hide();   // 上一条先撤，避免叠两条
 
-        boolean warn = "warn".equals(level) || "high".equals(level);
-        int accent = warn ? 0xFFF97316 : 0xFFEAB308;   // 橙 / 黄
-        // 【2026-11-09 改】原来 warn 一律用 ⏱（那时 warn 只来自"通话超时"）。
-        // 现在微信诈骗也走 warn，用钟表图标会让人以为是在说通话时长。
-        // 按内容分：讲时间的用 ⏱，其它一律用 ⚠。
+        int accent = "high".equals(level) || "block".equals(level) ? BAD : WARN;
         boolean timeTalk = title != null && title.contains("通话");
-        String icon = timeTalk ? "⏱" : "⚠";
 
         try {
             LinearLayout root = new LinearLayout(ctx);
             root.setOrientation(LinearLayout.HORIZONTAL);
             root.setGravity(Gravity.CENTER_VERTICAL);
 
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(0xF2101723);                       // 深色，压得住通话界面
-            bg.setCornerRadius(dp(ctx, 18));
-            bg.setStroke(dp(ctx, 2), accent);
-            root.setBackground(bg);
-            root.setPadding(dp(ctx, 16), dp(ctx, 14), dp(ctx, 16), dp(ctx, 14));
+            stripe(root, accent);
+            int pad = dp(ctx, PAD);
+            root.setPadding(pad, pad, pad, pad);
 
-            // 左边一个色块图标：不靠图片，省体积
-            TextView ic = new TextView(ctx);
-            ic.setText(icon);
-            ic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-            ic.setTextColor(accent);
-            ic.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams pi = new LinearLayout.LayoutParams(
-                    dp(ctx, 40), dp(ctx, 40));
-            pi.rightMargin = dp(ctx, 12);
-            root.addView(ic, pi);
+            addIcon(root, timeTalk ? R.drawable.ic_clock : R.drawable.ic_warning, accent);
 
             LinearLayout col = new LinearLayout(ctx);
             col.setOrientation(LinearLayout.VERTICAL);
 
-            TextView t1 = new TextView(ctx);
-            t1.setText(title);
-            // 【2026-11-07 放大】18→20sp。这条浮条只在屏幕上挂 9 秒，
-            // 服务对象是正在通话、没戴老花镜的老人，字小了等于没提醒。
-            t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-            t1.setTextColor(0xFFFFFFFF);
-            t1.setTypeface(null, android.graphics.Typeface.BOLD);
-            // 悬浮窗里文字一律给死高度，否则会被量成 0 高（熟人卡踩过这个坑）
-            t1.setLayoutParams(new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 36)));
-
-            TextView t2 = new TextView(ctx);
-            t2.setText(sub);
-            // 【2026-11-07 放大】14→16sp，同上
-            t2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-            t2.setTextColor(0xFFC9D3E2);
-            LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 30));
-            p2.topMargin = dp(ctx, 2);
-            t2.setLayoutParams(p2);
+            TextView t1 = lines(label(ctx, title, SECTION, INK, BOLD), 1);
+            t1.setMinHeight(dp(ctx, 32));
+            TextView t2 = label(ctx, sub, BODY, INK2, NORMAL);
+            t2.setMinHeight(dp(ctx, 28));
 
             col.addView(t1);
             col.addView(t2);

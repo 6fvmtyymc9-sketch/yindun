@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        GuardUi.light(getWindow());
         Stats.init(this);
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -123,10 +124,6 @@ public class MainActivity extends Activity {
 
         // ---------- 6. 拉起守护服务 ----------
         startGuard();
-
-        // ---------- 7. 第一次进来，问一次华为云模型怎么配 ----------
-        // 只问一次，之后可以在网页里改。跳过也行，跳过不影响本地拦截。
-        askModelKeyIfNeeded();
 
         // 如果是从 Shield 降级跳进来的（没悬浮窗权限），直接显示红屏
         if (getIntent() != null && getIntent().getBooleanExtra("force_shield", false)) {
@@ -310,6 +307,20 @@ public class MainActivity extends Activity {
      * 门里只放必要的方法，绝不放"执行任意命令"这种。
      */
     private class Bridge {
+
+        @JavascriptInterface
+        public void openModelConfig() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { showModelConfig(); }
+            });
+        }
+
+        @JavascriptInterface
+        public void openServerConfig() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { showServerConfig(); }
+            });
+        }
 
         /** 网页问：权限齐了吗？用来决定界面显示"守护中"还是"未就绪" */
         @JavascriptInterface
@@ -612,7 +623,7 @@ public class MainActivity extends Activity {
                     if ("noperm".equals(st)) {
                         askFileAccess();
                     } else if ("on".equals(st)) {
-                        new android.app.AlertDialog.Builder(MainActivity.this)
+                        new GuardUi.Sheet(MainActivity.this)
                                 .setTitle("关闭通话复盘？")
                                 .setMessage("关闭后，陌生来电挂断后将不再分析通话录音。")
                                 .setPositiveButton("关闭", new android.content.DialogInterface.OnClickListener() {
@@ -624,7 +635,7 @@ public class MainActivity extends Activity {
                                 .setNegativeButton("取消", null)
                                 .show();
                     } else {
-                        new android.app.AlertDialog.Builder(MainActivity.this)
+                        new GuardUi.Sheet(MainActivity.this)
                                 .setTitle("开启通话复盘")
                                 .setMessage("· 请先在系统电话中开启「自动通话录音」\n"
                                         + "· 仅分析不在通讯录中的陌生号码\n"
@@ -880,7 +891,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setModelConfig(String url, String key, String model) {
             Pangu.setConfig(MainActivity.this, url, key, model);
-            toast("模型配置已保存");
+            toast("配置已保存");
         }
 
         /**
@@ -923,63 +934,71 @@ public class MainActivity extends Activity {
     }
 
     // ==========================================================
-    //  华为云模型配置对话框
+    //  开发者选项中的配置对话框
     // ==========================================================
-    /**
-     * 第一次启动时弹一次，让用户填模型地址和 Key。
-     *
-     * 【为什么用原生对话框，不放在网页里】
-     * 因为网页那块是 C 线在改，现在还没做配置页。
-     * 而且填 Key 是一次性的事，用原生弹窗最直接，
-     * 不依赖界面那边的进度，装完就能测通。
-     *
-     * 【为什么可以跳过】
-     * 因为本地拦截完全不依赖模型。填不填，盖屏都照常工作。
-     * 强迫填反而会让人烦躁，然后卸载。
-     */
-    private void askModelKeyIfNeeded() {
-        if (Pangu.configured(this)) return;
-        if (!getSharedPreferences("yindun", MODE_PRIVATE).getBoolean("asked_model", false)) {
-            getSharedPreferences("yindun", MODE_PRIVATE).edit()
-                    .putBoolean("asked_model", true).apply();
-        } else {
-            return;   // 问过了，不再烦
-        }
+    private void configureInput(EditText field) {
+        field.setTextSize(GuardUi.BODY);
+        field.setTextColor(GuardUi.INK);
+        field.setHintTextColor(GuardUi.INK3);
+        field.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GuardUi.BRAND));
+    }
 
+    private void showServerConfig() {
+        final EditText address = new EditText(this);
+        configureInput(address);
+        address.setSingleLine(true);
+        address.setText(DrillNet.base(this));
+        new GuardUi.Sheet(this)
+                .setTitle("演练与上报服务地址")
+                .setMessage("留空则使用预警服务地址。")
+                .setView(address)
+                .setPositiveButton("保存", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface dialog, int which) {
+                        DrillNet.setBase(MainActivity.this, address.getText().toString());
+                        toast("已保存");
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 仅从开发者选项手动打开，已配置的设备也可以重新进入。 */
+    private void showModelConfig() {
         final float dp = getResources().getDisplayMetrics().density;
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (20 * dp);
-        box.setPadding(pad, (int) (8 * dp), pad, 0);
+        box.setPadding(0, (int) (8 * dp), 0, 0);
 
         TextView tip = new TextView(this);
         tip.setText("银盾的实时拦截全部在本机完成，不需要联网。\n"
                 + "下面这项只用于两件事：给拿不准的短信做二次判断、把预警翻成一句人话。\n"
                 + "不填也能正常用，随时可以再配。");
-        tip.setTextSize(13);
+        tip.setTextSize(GuardUi.NOTE);
+        tip.setTextColor(GuardUi.INK2);
         tip.setPadding(0, 0, 0, (int) (14 * dp));
         box.addView(tip);
 
         final EditText edUrl = new EditText(this);
         edUrl.setHint("接口地址");
         edUrl.setText(Pangu.getUrl(this));
-        edUrl.setTextSize(12);
+        configureInput(edUrl);
         box.addView(edUrl);
 
         final EditText edKey = new EditText(this);
-        edKey.setHint("API Key（华为云 ModelArts Studio → 应用接入）");
-        edKey.setTextSize(12);
+        edKey.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        edKey.setHint(Pangu.configured(this) ? "接入密钥（留空保存会清除）" : "接入密钥（华为云应用接入）");
+        configureInput(edKey);
         box.addView(edKey);
 
         final EditText edModel = new EditText(this);
-        edModel.setHint("模型名");
+        edModel.setHint("推理服务名称");
         edModel.setText(Pangu.getModel(this));
-        edModel.setTextSize(12);
+        configureInput(edModel);
         box.addView(edModel);
 
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("配置华为云大模型（MaaS）")
+        new GuardUi.Sheet(this)
+                .setTitle("华为云服务配置")
                 .setView(box)
                 .setPositiveButton("保存并测试", new android.content.DialogInterface.OnClickListener() {
                     @Override
@@ -991,11 +1010,11 @@ public class MainActivity extends Activity {
                         // 立刻验一次，通了当场就知道
                         Pangu.ping(MainActivity.this, new Pangu.Callback() {
                             @Override public void ok(String text) {
-                                toast("✓ " + text);
+                                toast("测试成功：" + text);
                                 EventBus.pushAI("ping", text, true);
                             }
                             @Override public void fail(String reason) {
-                                toast("✗ " + reason);
+                                toast("测试失败：" + reason);
                                 EventBus.pushAI("ping", reason, false);
                             }
                         });

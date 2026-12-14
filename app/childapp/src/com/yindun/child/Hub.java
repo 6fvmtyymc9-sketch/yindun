@@ -133,7 +133,7 @@ public final class Hub {
             lastPairIsNew = Conf.get().upsert(eid, tk);
             return null;
         } catch (Exception e) {
-            return "无法连接服务器，请检查网络或服务器地址";
+            return "暂时无法连接，请检查网络后重试";
         } finally {
             if (c != null) c.disconnect();
         }
@@ -340,6 +340,7 @@ public final class Hub {
                 a.summary = str(o, "summary");
                 a.channel = o.optString("channel", "push");
                 a.time = hhmm(str(o, "created_at"));
+                a.ts = epoch(str(o, "created_at"));
                 if (put(a)) changed = true;
             }
             if (changed) {
@@ -412,6 +413,22 @@ public final class Hub {
             return out.format(d);
         } catch (Exception e) {
             return t.length() >= 16 ? t.substring(11, 16) : "";
+        }
+    }
+
+    /** created_at（UTC 的 ISO 或 "yyyy-MM-dd HH:mm:ss"）转毫秒；失败返回 0，界面归入「更早」 */
+    private static long epoch(String s) {
+        if (s == null || s.length() < 19) return 0;
+        try {
+            String t = s.trim().replace("Z", "");
+            String fm = t.indexOf('T') > 0
+                    ? (t.contains(".") ? "yyyy-MM-dd'T'HH:mm:ss.SSS" : "yyyy-MM-dd'T'HH:mm:ss")
+                    : "yyyy-MM-dd HH:mm:ss";
+            SimpleDateFormat in = new SimpleDateFormat(fm, Locale.US);
+            in.setTimeZone(TimeZone.getTimeZone("UTC"));
+            return in.parse(t.indexOf('T') > 0 ? t : t.substring(0, 19)).getTime();
+        } catch (Exception e) {
+            return 0;
         }
     }
 

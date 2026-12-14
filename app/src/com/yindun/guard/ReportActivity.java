@@ -1,28 +1,24 @@
 package com.yindun.guard;
 
-import android.app.Activity;
-import android.app.AlertDialog;
+import static com.yindun.guard.GuardUi.*;
+
 import android.content.ContentResolver;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.Base64;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -58,34 +54,17 @@ import java.util.List;
  *    而不是把已经打好的字弄丢——这一点比"界面好看"重要得多。
  * ============================================================================
  */
-public class ReportActivity extends Activity {
+public class ReportActivity extends GuardPage {
 
     private static final String TAG = "Report";
 
-    // ---------- 配色（和主界面、演练页一套） ----------
-    private static final int C_BG      = Color.parseColor("#070b16");
-    private static final int C_PANEL   = Color.parseColor("#0f1524");
-    private static final int C_PANEL2  = Color.parseColor("#141c30");
-    private static final int C_LINE    = Color.parseColor("#1e293b");
-    private static final int C_TXT     = Color.parseColor("#e5e7eb");
-    private static final int C_TXT2    = Color.parseColor("#94a3b8");
-    private static final int C_TXT3    = Color.parseColor("#64748b");
-    private static final int C_ACCENT  = Color.parseColor("#22d3ee");
-    private static final int C_OK      = Color.parseColor("#22c55e");
-    private static final int C_BAD     = Color.parseColor("#ef4444");
-    private static final int C_WARN    = Color.parseColor("#f59e0b");
-
+    private static final String SUBTITLE = "发来短信或截图，帮您看看是否可疑";
     private static final int REQ_PICK = 1001;
-
-    // ---------- 界面骨架 ----------
-    private LinearLayout body;
-    private TextView titleSub;
 
     // ---------- 输入控件 ----------
     private EditText etNumber;
     private EditText etText;
     private TextView picHint;       // "已选截图 · 320KB" / "还没选截图"
-    private TextView btnPick;
     private TextView btnSubmit;
 
     // ---------- 状态 ----------
@@ -102,7 +81,7 @@ public class ReportActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        buildShell();
+        buildShell(R.drawable.ic_upload, "上报可疑信息", SUBTITLE);
         showMain();
         loadHistory();
     }
@@ -111,113 +90,46 @@ public class ReportActivity extends Activity {
     //  界面骨架
     // ============================================================================
 
-    private void buildShell() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(C_BG);
-
-        // ---------- 顶栏 ----------
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(dp(16), dp(14), dp(10), dp(12));
-        top.setBackgroundColor(C_PANEL);
-
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        TextView t1 = new TextView(this);
-        t1.setText("📮 上报可疑信息");
-        t1.setTextColor(C_TXT);
-        t1.setTypeface(Typeface.DEFAULT_BOLD);
-        t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        titleSub = new TextView(this);
-        titleSub.setText("发过来，AI 帮你看看是不是骗子");
-        titleSub.setTextColor(C_TXT3);
-        titleSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        titles.addView(t1);
-        titles.addView(titleSub);
-        top.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView gear = new TextView(this);
-        gear.setText("⚙");
-        gear.setTextColor(C_TXT2);
-        gear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        gear.setPadding(dp(12), dp(6), dp(4), dp(6));
-        gear.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { showServerDialog(); }
-        });
-        top.addView(gear);
-
-        TextView back = new TextView(this);
-        back.setText("返回");
-        back.setTextColor(C_ACCENT);
-        back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        back.setPadding(dp(10), dp(8), dp(8), dp(8));
-        back.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { finish(); }
-        });
-        top.addView(back);
-
-        root.addView(top, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        // ---------- 内容区（可滚动） ----------
-        ScrollView sv = new ScrollView(this);
-        sv.setFillViewport(true);
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(16), dp(16), dp(16), dp(28));
-        sv.addView(body, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        setContentView(root);
-    }
-
-    // ============================================================================
-    //  主界面
-    // ============================================================================
-
     private void showMain() {
         body.removeAllViews();
 
-        // ---------- 卡片一：这条信息长什么样 ----------
-        body.addView(sectionTitle("这条信息长什么样"));
+        // ---------- 卡片一：填写可疑信息 ----------
+        body.addView(sectionTitle("填写可疑信息"));
 
         LinearLayout c1 = card();
 
-        c1.addView(label("对方号码（可以不填）", 11, C_TXT3, false));
-        etNumber = input("1069xxxxx / 陌生手机号", false);
+        c1.addView(label("对方号码（可以不填）", NOTE, INK3, false));
+        etNumber = input("请输入对方号码", false);
         etNumber.setInputType(InputType.TYPE_CLASS_PHONE);
         LinearLayout.LayoutParams lpN = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lpN.topMargin = dp(6);
+        lpN.topMargin = dp(4);
         c1.addView(etNumber, lpN);
 
-        TextView tvT = label("短信 / 聊天内容", 11, C_TXT3, false);
-        tvT.setPadding(0, dp(14), 0, 0);
+        TextView tvT = label("短信 / 聊天内容", NOTE, INK3, false);
+        tvT.setPadding(0, dp(16), 0, 0);
         c1.addView(tvT);
-        etText = input("把骗子说的话粘在这里…", true);
+        etText = input("粘贴收到的可疑信息…", true);
         LinearLayout.LayoutParams lpTx = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lpTx.topMargin = dp(6);
+        lpTx.topMargin = dp(4);
         c1.addView(etText, lpTx);
 
         // ---------- 三个输入方式的按钮 ----------
-        TextView tvWays = label("或者换种方式给我", 11, C_TXT3, false);
+        TextView tvWays = label("也可以从手机里选择", NOTE, INK3, false);
         tvWays.setPadding(0, dp(16), 0, dp(8));
         c1.addView(tvWays);
 
         LinearLayout wayRow = new LinearLayout(this);
         wayRow.setOrientation(LinearLayout.HORIZONTAL);
 
-        TextView btnSms = smallBtn("📩 从最近短信选");
+        View btnSms = smallBtn(R.drawable.ic_mail, "选短信");
         btnSms.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { pickFromSms(); }
         });
         wayRow.addView(btnSms, weightLp());
 
-        btnPick = smallBtn("🖼 选截图");
+        View btnPick = smallBtn(R.drawable.ic_image, "选截图");
         btnPick.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { pickImage(); }
         });
@@ -227,7 +139,7 @@ public class ReportActivity extends Activity {
 
         c1.addView(wayRow);
 
-        picHint = label("还没选截图", 11, C_TXT3, false);
+        picHint = label("还没选截图", NOTE, INK3, false);
         picHint.setPadding(0, dp(8), 0, 0);
         c1.addView(picHint);
 
@@ -241,14 +153,11 @@ public class ReportActivity extends Activity {
         });
         c2.addView(btnSubmit);
 
-        TextView tip = label("图片和文字至少给一样。给了文字会先用本地规则判一次，秒出结果；"
-                + "只有图片时交给云端多模态读。", 11, C_TXT3, false);
-        tip.setPadding(0, dp(10), 0, 0);
+        TextView tip = label("请填写文字或选择截图，提交后将上传识别。", NOTE, INK3, false);
+        tip.setPadding(0, dp(8), 0, 0);
         c2.addView(tip);
         body.addView(c2);
 
-        // ---------- 结果区（提交后才出现） ----------
-        // 用 tag 占位，方便 submit 后往上插卡片
     }
 
     // ============================================================================
@@ -258,11 +167,11 @@ public class ReportActivity extends Activity {
     private EditText input(String hint, boolean multi) {
         EditText e = new EditText(this);
         e.setHint(hint);
-        e.setHintTextColor(C_TXT3);
-        e.setTextColor(C_TXT);
-        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        e.setBackground(roundRect(C_PANEL2, C_LINE, 1));
-        e.setPadding(dp(12), dp(10), dp(12), dp(10));
+        e.setHintTextColor(INK3);
+        e.setTextColor(INK);
+        e.setTextSize(BODY);
+        e.setBackground(roundRect(CARD, LINE, 1));
+        e.setPadding(dp(12), dp(8), dp(12), dp(8));
         if (multi) {
             e.setMinLines(4);
             e.setGravity(Gravity.TOP | Gravity.START);
@@ -275,30 +184,17 @@ public class ReportActivity extends Activity {
         return e;
     }
 
-    private TextView smallBtn(String text) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextColor(C_ACCENT);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(10), dp(10), dp(10), dp(10));
-        t.setBackground(roundRect(0xFF0d1b2a, C_ACCENT, 1));
-        return t;
+    private View smallBtn(int icon, String text) {
+        TextView caption = GuardUi.label(this, text, BUTTON, BRAND, MEDIUM);
+        lines(caption, 1);
+        LinearLayout row = iconRow(icon, BRAND, caption);
+        row.setPadding(dp(4), dp(8), dp(4), dp(8));
+        row.setBackground(shape(this, CARD, R_BUTTON, LINE));
+        return row;
     }
 
     private TextView bigBtn(String text) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextColor(Color.parseColor("#04121a"));
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(12), dp(14), dp(12), dp(14));
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(C_ACCENT);
-        g.setCornerRadius(dp(12));
-        t.setBackground(g);
-        return t;
+        return primary(this, text, false);
     }
 
     private LinearLayout.LayoutParams weightLp() {
@@ -348,7 +244,7 @@ public class ReportActivity extends Activity {
             items[i] = addrs.get(i) + "\n" + bd;
         }
 
-        new AlertDialog.Builder(this)
+        new GuardUi.Sheet(this)
                 .setTitle("挑一条看看")
                 .setItems(items, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
@@ -372,7 +268,7 @@ public class ReportActivity extends Activity {
             i.addCategory(Intent.CATEGORY_OPENABLE);
             startActivityForResult(Intent.createChooser(i, "选一张截图"), REQ_PICK);
         } catch (Exception e) {
-            toast("打不开相册：" + e.getMessage());
+            toast("暂时无法打开相册，请稍后再试");
         }
     }
 
@@ -391,12 +287,12 @@ public class ReportActivity extends Activity {
                             imageDataUrl = null;
                             imageBytes = 0;
                             picHint.setText("这张图读不出来，换一张试试");
-                            picHint.setTextColor(C_BAD);
+                            picHint.setTextColor(BAD);
                         } else {
                             imageDataUrl = url;
                             imageBytes = (int) ((url.length() - 23) * 0.75);
                             picHint.setText("已选截图 · " + (imageBytes / 1024) + "KB · 点「开始识别」");
-                            picHint.setTextColor(C_OK);
+                            picHint.setTextColor(OK);
                         }
                     }
                 });
@@ -457,18 +353,18 @@ public class ReportActivity extends Activity {
         final String text = etText.getText().toString().trim();
 
         if (text.length() == 0 && imageDataUrl == null) {
-            toast("图片和文字至少给一样");
+            toast("请填写文字或选择截图");
             return;
         }
         if (!DrillNet.hasBase(this)) {
-            showServerDialog();
+            toast("暂时无法识别，请稍后再试");
             return;
         }
 
         busy = true;
         btnSubmit.setText("识别中…");
         btnSubmit.setAlpha(0.6f);
-        titleSub.setText("正在问云端…");
+        titleSub.setText("正在识别可疑信息…");
 
         new Thread(new Runnable() {
             public void run() {
@@ -490,11 +386,10 @@ public class ReportActivity extends Activity {
                         busy = false;
                         btnSubmit.setText("开始识别");
                         btnSubmit.setAlpha(1f);
-                        titleSub.setText("发过来，AI 帮你看看是不是骗子");
+                        titleSub.setText(SUBTITLE);
 
                         if (r == null || !r.optBoolean("ok", false)) {
-                            String msg = r == null ? null : r.optString("msg", null);
-                            showFail(msg != null ? msg : "连不上云端。检查一下 WiFi，或者点右上角 ⚙ 看服务器地址填对没有。");
+                            toast(r == null ? "暂时无法连接，请检查网络后重试" : "暂时无法识别，请检查内容后重试");
                             return;
                         }
                         showResult(r);
@@ -503,24 +398,6 @@ public class ReportActivity extends Activity {
                 });
             }
         }).start();
-    }
-
-    private void showFail(String msg) {
-        body.removeAllViews();
-        showMain();
-
-        LinearLayout c = card();
-        c.setBackground(roundRect(0xFF2a1214, C_BAD, 1));
-        TextView t = label("这次没成功", 15, C_BAD, true);
-        c.addView(t);
-        TextView d = label(msg, 13, C_TXT2, false);
-        d.setPadding(0, dp(8), 0, 0);
-        d.setLineSpacing(dp(3), 1f);
-        c.addView(d);
-        TextView t2 = label("刚才填的内容还在，改完可以直接再点一次。", 11, C_TXT3, false);
-        t2.setPadding(0, dp(10), 0, 0);
-        c.addView(t2);
-        body.addView(c);
     }
 
     // ============================================================================
@@ -533,124 +410,111 @@ public class ReportActivity extends Activity {
      *   第二眼：骗到哪一步了（进度条）
      *   第三眼：为什么（骗子用了什么话术）
      *   最后：现在该干嘛
-     * 技术细节（耗时、花费、token）压到最底下一行小字，不影响老人阅读。
      */
     private void showResult(JSONObject r) {
-        body.removeAllViews();
         showMain();
+        scroll.scrollTo(0, 0);
+        // 结论和建议放在表单前面，窄屏上无需先滚过输入框。
+        int position = 0;
 
         final int stage = r.optInt("stage", 0);
         final boolean fraud = r.optBoolean("isFraud", false);
-        final int color = fraud ? (stage >= 3 ? C_BAD : C_WARN) : C_OK;
+        final int color = fraud ? (stage >= 3 ? BAD : WARN) : OK;
 
         // ---------- 结论 ----------
         LinearLayout c = card();
-        c.setBackground(roundRect(fraud ? 0xFF2a1214 : 0xFF0d2418,
-                fraud ? C_BAD : C_OK, 1));
-
-        TextView head = label(fraud ? (stage >= 3 ? "⚠ 这是诈骗，别动钱" : "⚠ 有点可疑") : "✓ 看着不像诈骗",
-                20, color, true);
-        c.addView(head);
+        stripe(c, color);
+        TextView head = label(fraud ? (stage >= 3 ? "这是诈骗，别动钱" : "有点可疑") : "看着不像诈骗",
+                PAGE, INK, true);
+        lines(head, 1);
+        c.addView(iconRow(fraud ? R.drawable.ic_warning : R.drawable.ic_shield,
+                fraud ? color : BRAND, head));
 
         if (fraud && stage >= 3) {
-            TextView danger = label("对方正在把你往「转账」那一步带。现在挂掉、别转、打给子女。",
-                    13, C_TXT, false);
+            TextView danger = label("对方正在把您往「转账」那一步带。现在挂掉、别转、打给子女。",
+                    BODY, INK, false);
             danger.setPadding(0, dp(8), 0, 0);
-            danger.setLineSpacing(dp(3), 1f);
+            danger.setLineSpacing(dp(4), 1f);
             c.addView(danger);
         }
 
-        // ---------- 阶段进度 ----------
-        c.addView(stageBar(stage, color));
+        if (fraud && stage > 0) {
+            c.addView(stageBar(stage, color));
+            TextView st = label("第 " + stage + " 步 · " + r.optString("stageName", "—"), NOTE, INK2, false);
+            st.setPadding(0, dp(8), 0, 0);
+            c.addView(st);
+        }
 
-        TextView st = label("第 " + stage + " 步 · " + r.optString("stageName", "—"), 13, C_TXT2, false);
-        st.setPadding(0, dp(8), 0, 0);
-        c.addView(st);
-
-        body.addView(c);
+        body.addView(c, position++);
 
         // ---------- 套路 ----------
         LinearLayout c2 = card();
-        c2.addView(label("这是什么套路", 11, C_TXT3, true));
-        TextView type = label(r.optString("type", "—"), 16, C_TXT, true);
-        type.setPadding(0, dp(6), 0, 0);
+        c2.addView(label(fraud ? "这是什么套路" : "识别说明", SECTION, INK, true));
+        TextView type = label(r.optString("type", "—"), MAIN, INK, true);
+        type.setPadding(0, dp(4), 0, 0);
         c2.addView(type);
 
         String reason = r.optString("reason", "");
         if (reason.length() > 0) {
-            TextView rz = label(reason, 13, C_TXT2, false);
+            TextView rz = label(reason, BODY, INK2, false);
             rz.setPadding(0, dp(8), 0, 0);
-            rz.setLineSpacing(dp(3), 1f);
+            rz.setLineSpacing(dp(4), 1f);
             c2.addView(rz);
         }
 
         // 命中的特征词
         JSONArray sig = r.optJSONArray("signals");
         if (sig != null && sig.length() > 0) {
-            TextView tvS = label("露馅的地方", 11, C_TXT3, true);
-            tvS.setPadding(0, dp(14), 0, dp(6));
+            TextView tvS = label("露馅的地方", NOTE, INK3, true);
+            tvS.setPadding(0, dp(16), 0, dp(4));
             c2.addView(tvS);
             LinearLayout wrap = new LinearLayout(this);
-            wrap.setOrientation(LinearLayout.HORIZONTAL);
+            wrap.setOrientation(LinearLayout.VERTICAL);
             wrap.setLayoutParams(new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             for (int i = 0; i < sig.length() && i < 5; i++) {
                 String w = sig.optString(i, "");
                 if (w.length() == 0) continue;
-                TextView chip = label(w, 11, C_WARN, false);
-                chip.setPadding(dp(9), dp(5), dp(9), dp(5));
-                chip.setBackground(roundRect(0xFF2a2110, C_WARN, 1));
+                TextView chip = tag(this, w, fraud ? WARN : INK2);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                lp.rightMargin = dp(6);
+                lp.bottomMargin = dp(4);
                 wrap.addView(chip, lp);
             }
             c2.addView(wrap);
         }
-        body.addView(c2);
+        body.addView(c2, position++);
 
         // ---------- 该干嘛 ----------
         LinearLayout c3 = card();
-        c3.setBackground(roundRect(0xFF0d1b2a, C_ACCENT, 1));
-        c3.addView(label("现在怎么做", 11, C_ACCENT, true));
-        TextView adv = label(r.optString("advice", "请暂缓转账，先与家人核实"), 15, C_TXT, true);
+        c3.addView(label("现在怎么做", SECTION, INK, true));
+        TextView adv = label(r.optString("advice", "请暂缓转账，先与家人核实"), BODY, INK, false);
         adv.setPadding(0, dp(8), 0, 0);
         adv.setLineSpacing(dp(4), 1f);
         c3.addView(adv);
-        body.addView(c3);
+        body.addView(c3, position++);
 
         // ---------- 号码信誉 ----------
         int cnt = r.optInt("reportCount", 0);
         boolean black = r.optBoolean("blacklisted", false);
         if (cnt > 0) {
             LinearLayout c4 = card();
-            if (black) c4.setBackground(roundRect(0xFF2a1214, C_BAD, 1));
-            c4.addView(label("这个号码", 11, C_TXT3, true));
+            if (black) stripe(c4, BAD);
+            c4.addView(label("这个号码", NOTE, INK2, true));
             TextView n = label(black
                             ? "已被 " + cnt + " 个人举报过 · 已标红"
                             : "已有 " + cnt + " 个人举报过这个号码",
-                    14, black ? C_BAD : C_TXT, true);
-            n.setPadding(0, dp(6), 0, 0);
+                    MAIN, black ? BAD : INK, true);
+            n.setPadding(0, dp(4), 0, 0);
             c4.addView(n);
             if (!black) {
                 TextView h = label("再攒 " + (3 - cnt) + " 次举报，这个号码就会被标红，"
-                        + "其他人收到它的消息会提前被提醒。", 11, C_TXT3, false);
-                h.setPadding(0, dp(6), 0, 0);
-                h.setLineSpacing(dp(3), 1f);
+                        + "其他人收到它的消息会提前被提醒。", NOTE, INK3, false);
+                h.setPadding(0, dp(4), 0, 0);
+                h.setLineSpacing(dp(4), 1f);
                 c4.addView(h);
             }
-            body.addView(c4);
-        }
-
-        // ---------- 技术明细（小字，可选阅读）----------
-        JSONObject meta = r.optJSONObject("meta");
-        if (meta != null) {
-            String m = "耗时 " + meta.optInt("ms", 0) + "ms · 花费 ¥"
-                    + String.format("%.4f", meta.optDouble("cost", 0))
-                    + " · " + meta.optString("model", "");
-            TextView mt = label(m, 10, C_TXT3, false);
-            mt.setPadding(dp(2), dp(4), 0, 0);
-            body.addView(mt);
+            body.addView(c4, position);
         }
 
         // 清空输入，避免下次误提交同一条
@@ -658,7 +522,7 @@ public class ReportActivity extends Activity {
         imageDataUrl = null;
         imageBytes = 0;
         picHint.setText("还没选截图");
-        picHint.setTextColor(C_TXT3);
+        picHint.setTextColor(INK3);
     }
 
     /** 0~4 步进度条：走到的格子填色，没走到的留空 */
@@ -667,14 +531,14 @@ public class ReportActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams lpBar = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(8));
-        lpBar.topMargin = dp(14);
+        lpBar.topMargin = dp(16);
         bar.setLayoutParams(lpBar);
 
         for (int i = 1; i <= 4; i++) {
             View cell = new View(this);
             GradientDrawable g = new GradientDrawable();
             g.setCornerRadius(dp(4));
-            g.setColor(i <= stage ? color : C_LINE);
+            g.setColor(i <= stage ? color : LINE);
             cell.setBackground(g);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
@@ -704,9 +568,9 @@ public class ReportActivity extends Activity {
     }
 
     private void renderHistory(JSONArray list) {
-        body.addView(sectionTitle("最近识别过的（大家一起攒的）"));
+        body.addView(sectionTitle("近期识别记录"));
 
-        LinearLayout c = card();
+        LinearLayout c = list(this);
         for (int i = 0; i < list.length(); i++) {
             JSONObject o = list.optJSONObject(i);
             if (o == null) continue;
@@ -718,112 +582,34 @@ public class ReportActivity extends Activity {
             String ex = o.optString("excerpt", "");
             String ty = o.optString("type", "");
 
-            LinearLayout row = new LinearLayout(this);
+            LinearLayout row = listRow(c);
             row.setOrientation(LinearLayout.VERTICAL);
-            row.setPadding(0, dp(9), 0, dp(9));
 
-            String head = (fraud ? "🔴 " : "⚪ ") + (num.length() > 0 ? num : "未填号码")
+            String head = (num.length() > 0 ? num : "未填号码")
                     + "  ·  " + (fraud ? "第 " + stage + " 步" : "看着正常");
-            TextView h = label(head, 13, fraud ? C_BAD : C_TXT2, true);
-            row.addView(h);
+            int tint = fraud ? (stage >= 3 ? BAD : WARN) : BRAND;
+            TextView h = lines(GuardUi.label(this, head, MAIN, INK, MEDIUM), 1);
+            row.addView(iconRow(fraud ? R.drawable.ic_warning : R.drawable.ic_shield, tint, h));
 
             if (ex.length() > 0) {
                 String cut = ex.replace('\n', ' ');
                 if (cut.length() > 46) cut = cut.substring(0, 46) + "…";
-                TextView e = label(cut, 12, C_TXT3, false);
+                TextView e = label(cut, NOTE, INK3, false);
                 e.setPadding(0, dp(4), 0, 0);
                 row.addView(e);
             }
             if (ty.length() > 0) {
-                TextView t = label(ty, 11, C_WARN, false);
-                t.setPadding(0, dp(3), 0, 0);
+                TextView t = label(ty, NOTE, fraud ? tint : INK3, false);
+                t.setPadding(0, dp(4), 0, 0);
                 row.addView(t);
             }
 
-            c.addView(row);
-
-            if (i < list.length() - 1) {
-                View line = new View(this);
-                line.setBackgroundColor(C_LINE);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, 1);
-                lp.topMargin = dp(2);
-                c.addView(line, lp);
-            }
         }
         body.addView(c);
     }
-
-    // ============================================================================
-    //  服务器地址
-    // ============================================================================
-
-    private void showServerDialog() {
-        final EditText e = new EditText(this);
-        e.setHint(DrillNet.DEFAULT_BASE);
-        e.setText(DrillNet.base(this));
-        e.setSingleLine(true);
-        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        e.setPadding(dp(16), dp(12), dp(16), dp(12));
-
-        new AlertDialog.Builder(this)
-                .setTitle("云端地址")
-                .setMessage("填电脑或 ECS 的地址。演练页和这页共用这一个设置，填一次就行。")
-                .setView(e)
-                .setPositiveButton("保存", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
-                        DrillNet.setBase(ReportActivity.this, e.getText().toString());
-                        toast("已保存");
-                    }
-                })
-                .setNegativeButton("取消", null)
-                .show();
-    }
-
-    // ============================================================================
-    //  小工具
-    // ============================================================================
 
     private void ui(Runnable r) { runOnUiThread(r); }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
-    }
-
-    private LinearLayout card() {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(14), dp(13), dp(14), dp(13));
-        c.setBackground(roundRect(C_PANEL, C_LINE, 1));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(10);
-        c.setLayoutParams(lp);
-        return c;
-    }
-
-    private TextView label(String text, int sp, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextColor(color);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-        return t;
-    }
-
-    private TextView sectionTitle(String s) {
-        TextView t = label(s, 11, C_TXT3, true);
-        t.setPadding(dp(2), dp(14), 0, dp(8));
-        return t;
-    }
-
-    private GradientDrawable roundRect(int fill, int stroke, int strokeDp) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(fill);
-        g.setCornerRadius(dp(12));
-        if (strokeDp > 0) g.setStroke(dp(strokeDp), stroke);
-        return g;
-    }
 }

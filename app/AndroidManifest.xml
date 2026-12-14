@@ -190,7 +190,7 @@
             android:exported="false"
             android:label="反诈演练"
             android:configChanges="orientation|screenSize|keyboardHidden"
-            android:theme="@android:style/Theme.Material.NoActionBar" />
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
 
         <!-- 上报可疑信息：同样是原生页。
              老人收到诈骗短信，两步就能甩进来让 AI 看，不用截图再去微信里转。
@@ -201,7 +201,7 @@
             android:label="上报可疑信息"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@android:style/Theme.Material.NoActionBar" />
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
 
         <!-- 定期演练提醒：每周一 10:00 由 AlarmManager 拉起，App 被杀也能响 -->
         <receiver

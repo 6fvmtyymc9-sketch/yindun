@@ -1,5 +1,7 @@
 package com.yindun.guard;
 
+import static com.yindun.guard.GuardUi.*;
+
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -10,7 +12,6 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -24,7 +25,7 @@ import android.widget.TextView;
  *          所以第二次必须靠振动把人叫回来看屏幕，而且
  *          **不点按钮就一直振**——不能自己停，自己停等于放她继续听。
  *
- * 【为什么第二次要用白卡，不用第一次那个深色卡】
+ * 【两次询问的强调程度】
  *
  * 第一次的卡是"提示"，贴在通话按钮上方，避开接听/挂断键；
  * 第二次的卡是"拦住她"，必须比通话界面更抢眼，所以用白底、大字、
@@ -344,23 +345,16 @@ public class Acquaint {
     }
 
     // ==========================================================
-    //  三、第一次询问的卡（响铃，深色贴顶）
+    //  三、第一次询问的卡（响铃时提示）
     // ==========================================================
 
     private static View buildRing(final Context ctx, final String number) {
         // 外层只留左右边距，卡片悬浮在来电界面中部，不挡下方的接听 / 挂断键
         LinearLayout wrap = new LinearLayout(ctx);
         wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.setPadding(dp(ctx, 12), 0, dp(ctx, 12), 0);
+        wrap.setPadding(dp(ctx, EDGE), 0, dp(ctx, EDGE), 0);
 
-        LinearLayout root = new LinearLayout(ctx);
-        root.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFFFFFFFF);
-        bg.setCornerRadius(dp(ctx, 28));
-        root.setBackground(bg);
-        root.setElevation(dp(ctx, 12));
-        root.setPadding(dp(ctx, 20), dp(ctx, 18), dp(ctx, 20), dp(ctx, 18));
+        LinearLayout root = statusCard(ctx, WARN);
         wrap.addView(root, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         // ---------- 顶栏：银盾 · 来电识别 ｜ 陌生号码 ----------
@@ -371,33 +365,22 @@ public class Acquaint {
         head.addView(mark, new LinearLayout.LayoutParams(dp(ctx, 28), dp(ctx, 28)));
         TextView brand = new TextView(ctx);
         brand.setText("银盾 · 来电识别");
-        brand.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        brand.setTextColor(0xFF475467);
+        brand.setTextSize(TypedValue.COMPLEX_UNIT_SP, NOTE);
+        brand.setTextColor(INK2);
         brand.setTypeface(null, android.graphics.Typeface.BOLD);
         brand.setIncludeFontPadding(false);
         LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(0, dp(ctx, 28), 1f);
         pb.leftMargin = dp(ctx, 8);
         brand.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(brand, pb);
-        TextView pill = new TextView(ctx);
-        pill.setText("非通讯录号码");
-        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        pill.setTextColor(0xFFB54708);
-        pill.setTypeface(null, android.graphics.Typeface.BOLD);
-        pill.setGravity(Gravity.CENTER);
-        pill.setIncludeFontPadding(false);
-        GradientDrawable pbg = new GradientDrawable();
-        pbg.setColor(0xFFFEF0C7);
-        pbg.setCornerRadius(dp(ctx, 12));
-        pill.setBackground(pbg);
-        pill.setPadding(dp(ctx, 10), 0, dp(ctx, 10), 0);
-        head.addView(pill, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(ctx, 26)));
-        root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 28)));
+        TextView pill = tag(ctx, "非通讯录号码", WARN);
+        head.addView(pill, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, -2));
+        root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, -2));
 
-        // 【为什么每个 TextView 都写死高度】
+        // 【为什么保留最小高度】
         // 悬浮窗高度是 WRAP_CONTENT，里面的 TextView 再 WRAP_CONTENT，
         // 在部分机型/模拟器上会被量成 0 高（"卡片在、一个字都看不见"）。
-        TextView t1 = addText(ctx, root, "来电号码不在\n您的通讯录中", 26, 0xFF0B1220, dp(ctx, 76));
+        TextView t1 = addText(ctx, root, "来电号码不在\n您的通讯录中", STATUS, INK, dp(ctx, 76));
         t1.setTypeface(null, android.graphics.Typeface.BOLD);
         t1.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         t1.setLineSpacing(dp(ctx, 4), 1f);
@@ -407,24 +390,24 @@ public class Acquaint {
         LinearLayout info = new LinearLayout(ctx);
         info.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable ibg = new GradientDrawable();
-        ibg.setColor(0xFFF3F5F8);
+        ibg.setColor(BG);
         ibg.setCornerRadius(dp(ctx, 16));
         info.setBackground(ibg);
-        info.setPadding(dp(ctx, 16), dp(ctx, 10), dp(ctx, 16), dp(ctx, 10));
-        TextView num = addText(ctx, info, number == null || number.length() == 0 ? "号码未知" : NumberInfo.pretty(number), 20, 0xFF0B1220, dp(ctx, 28));
+        info.setPadding(dp(ctx, 16), dp(ctx, 8), dp(ctx, 16), dp(ctx, 8));
+        TextView num = addText(ctx, info, number == null || number.length() == 0 ? "号码未知" : NumberInfo.pretty(number), MAIN, INK, dp(ctx, 28));
         num.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         num.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         num.setLetterSpacing(0.04f);
-        final TextView rep = addText(ctx, info, "正在查询该号码的举报记录…", 16, 0xFF667085, dp(ctx, 24));
+        final TextView rep = addText(ctx, info, "正在查询该号码的举报记录…", NOTE, INK3, dp(ctx, 24));
         rep.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams pi = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        pi.topMargin = dp(ctx, 10);
+        pi.topMargin = dp(ctx, 8);
         root.addView(info, pi);
         lookupReports(ctx, number, rep);
 
-        TextView q = addText(ctx, root, "您是否认识来电人？", 21, 0xFF0B1220, dp(ctx, 34));
+        TextView q = addText(ctx, root, "您是否认识来电人？", SECTION, INK, dp(ctx, 34));
         q.setTypeface(null, android.graphics.Typeface.BOLD);
-        ((LinearLayout.LayoutParams) q.getLayoutParams()).topMargin = dp(ctx, 14);
+        ((LinearLayout.LayoutParams) q.getLayoutParams()).topMargin = dp(ctx, 12);
 
         // ---------- 两个一模一样的按钮：不暗示哪个答案"更对" ----------
         LinearLayout row = new LinearLayout(ctx);
@@ -432,8 +415,8 @@ public class Acquaint {
         LinearLayout.LayoutParams pr = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 64));
         pr.topMargin = dp(ctx, 12);
         root.addView(row, pr);
-        Button yes = mkRingBtn(ctx, "认识", true);
-        Button no = mkRingBtn(ctx, "不认识", false);
+        TextView yes = secondary(ctx, "认识");
+        TextView no = secondary(ctx, "不认识");
         row.addView(yes, new LinearLayout.LayoutParams(0, dp(ctx, 64), 1f));
         row.addView(new View(ctx), new LinearLayout.LayoutParams(dp(ctx, 12), dp(ctx, 64)));
         row.addView(no, new LinearLayout.LayoutParams(0, dp(ctx, 64), 1f));
@@ -460,9 +443,9 @@ public class Acquaint {
             }
         });
 
-        TextView foot = addText(ctx, root, "无论选择哪项，防护都将持续\n通话时间较长时会再次确认", 15, 0xFF667085, dp(ctx, 46));
-        foot.setLineSpacing(dp(ctx, 3), 1f);
-        ((LinearLayout.LayoutParams) foot.getLayoutParams()).topMargin = dp(ctx, 10);
+        TextView foot = addText(ctx, root, "无论选择哪项，防护都将持续\n通话时间较长时会再次确认", NOTE, INK3, dp(ctx, 46));
+        foot.setLineSpacing(dp(ctx, 4), 1f);
+        ((LinearLayout.LayoutParams) foot.getLayoutParams()).topMargin = dp(ctx, 8);
 
         return wrap;
     }
@@ -514,7 +497,7 @@ public class Acquaint {
                             return;
                         }
                         // 判定 ≥3 次：已经不是"疑似"，一律加粗标红
-                        tv.setTextColor(0xFFB42318);
+                        tv.setTextColor(BAD);
                         tv.setTypeface(null, shield >= 3
                                 ? android.graphics.Typeface.BOLD
                                 : android.graphics.Typeface.NORMAL);
@@ -535,13 +518,7 @@ public class Acquaint {
         wrap.setOrientation(LinearLayout.VERTICAL);
         wrap.setPadding(dp(ctx, 16), 0, dp(ctx, 16), 0);
 
-        LinearLayout card = new LinearLayout(ctx);
-        card.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(0xFFFFFFFF);
-        cardBg.setCornerRadius(dp(ctx, 18));
-        card.setBackground(cardBg);
-        card.setPadding(dp(ctx, 20), dp(ctx, 18), dp(ctx, 20), dp(ctx, 18));
+        LinearLayout card = statusCard(ctx, BAD);
         wrap.addView(card, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -553,56 +530,35 @@ public class Acquaint {
         tagRow.setOrientation(LinearLayout.HORIZONTAL);
         tagRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView tag = new TextView(ctx);
-        tag.setText("银盾 · 再确认一次");
-        tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tag.setTextColor(0xFFB42318);
-        tag.setGravity(Gravity.CENTER);
-        tag.setIncludeFontPadding(false);
-        GradientDrawable tagBg = new GradientDrawable();
-        tagBg.setColor(0xFFFEF0EE);
-        tagBg.setCornerRadius(dp(ctx, 6));
-        tag.setBackground(tagBg);
-        tagRow.addView(tag, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(ctx, 24)));
-
-        TextView vibHint = new TextView(ctx);
-        vibHint.setText("振动提醒中 · 请选择后停止");
-        vibHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        vibHint.setTextColor(0xFFD92D20);
-        vibHint.setIncludeFontPadding(false);
-        vibHint.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
-        LinearLayout.LayoutParams pVibHint = new LinearLayout.LayoutParams(
-                0, dp(ctx, 24), 1f);
-        vibHint.setPadding(0, 0, dp(ctx, 2), 0);
-        tagRow.addView(vibHint, pVibHint);
-
-        card.addView(tagRow, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 24)));
+        tagRow.addView(tag(ctx, "银盾 · 再确认一次", BAD));
+        TextView vibHint = label(ctx, "请选择以停止振动", TIME, BAD, NORMAL);
+        vibHint.setGravity(Gravity.END);
+        tagRow.addView(vibHint, new LinearLayout.LayoutParams(0, -2, 1f));
+        card.addView(tagRow);
 
         // ---------- 标题 ----------
         TextView title = new TextView(ctx);
-        title.setText("本次通话已超过 5 分钟");
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23);
-        title.setTextColor(0xFF101828);
+        title.setText("通话已超过 5 分钟");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, PAGE);
+        title.setTextColor(INK);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         title.setIncludeFontPadding(false);
         title.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams pTitle = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 34));
+                LinearLayout.LayoutParams.MATCH_PARENT, -2);
         pTitle.topMargin = dp(ctx, 12);
         card.addView(title, pTitle);
 
         // ---------- 问题 ----------
         TextView ask = new TextView(ctx);
         ask.setText("您是否认识对方？");
-        ask.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
-        ask.setTextColor(0xFF101828);
+        ask.setTextSize(TypedValue.COMPLEX_UNIT_SP, SECTION);
+        ask.setTextColor(INK);
         ask.setIncludeFontPadding(false);
         ask.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams pAsk = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 30));
-        pAsk.topMargin = dp(ctx, 18);
+        pAsk.topMargin = dp(ctx, 16);
         card.addView(ask, pAsk);
 
         // ---------- 两个按钮：等分，白底灰边（不预设哪个是"正确答案"） ----------
@@ -613,51 +569,20 @@ public class Acquaint {
         pRow.topMargin = dp(ctx, 12);
         card.addView(row, pRow);
 
-        Button yes = mkInCallBtn(ctx, "认识");
-        Button no = mkInCallBtn(ctx, "不认识");
+        TextView yes = secondary(ctx, "认识");
+        TextView no = secondary(ctx, "不认识");
         LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, dp(ctx, 48), 1f);
-        p1.rightMargin = dp(ctx, 10);
+        p1.rightMargin = dp(ctx, 8);
         LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, dp(ctx, 48), 1f);
         row.addView(yes, p1);
         row.addView(no, p2);
 
         // ---------- 红色警示块 ----------
-        // 左边一道红竖条 + 浅红底，右侧圆角。
         // 这句话不管是"认识"还是"不认识"都要留在屏幕上——
         // 骗子最常利用的正是"我认识他，所以不用防"。
-        LinearLayout warn = new LinearLayout(ctx);
-        warn.setOrientation(LinearLayout.HORIZONTAL);
-        GradientDrawable warnBg = new GradientDrawable();
-        warnBg.setColor(0xFFFFF5F4);
-        // 左上、左下直角（贴红条），右上、右下圆角
-        warnBg.setCornerRadii(new float[]{
-                0, 0,
-                dp(ctx, 11), dp(ctx, 11),
-                dp(ctx, 11), dp(ctx, 11),
-                0, 0});
-        warn.setBackground(warnBg);
-
-        View bar = new View(ctx);
-        bar.setBackgroundColor(0xFFD92D20);
-        warn.addView(bar, new LinearLayout.LayoutParams(dp(ctx, 3), dp(ctx, 58)));
-
-        TextView warnText = new TextView(ctx);
-        warnText.setText("无论是否认识，涉及转账汇款请先与家人核实");
-        // 【2026-11-08 实测调小】设计稿 19sp 在真机上正好多出一个字：
-        // "…交易金" / "钱" 折成两行，第二行只有孤零零一个字，比不写还难看。
-        // 17sp 一行放得下，视觉上仍是全屏第二大的字。
-        warnText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        warnText.setTextColor(0xFFB42318);
-        warnText.setIncludeFontPadding(false);
-        warnText.setGravity(Gravity.CENTER_VERTICAL);
-        warnText.setPadding(dp(ctx, 13), 0, dp(ctx, 10), 0);
-        warn.addView(warnText, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 58)));
-
-        LinearLayout.LayoutParams pWarn = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(ctx, 58));
-        pWarn.topMargin = dp(ctx, 16);
-        card.addView(warn, pWarn);
+        TextView warn = label(ctx, "无论是否认识，涉及转账汇款请先与家人核实", BODY, BAD, NORMAL);
+        warn.setPadding(0, dp(ctx, 16), 0, 0);
+        card.addView(warn);
 
         // ---------- 按钮行为 ----------
         yes.setOnClickListener(new View.OnClickListener() {
@@ -701,43 +626,11 @@ public class Acquaint {
         v.setTextColor(color);
         v.setGravity(Gravity.CENTER);
         v.setIncludeFontPadding(false);
-        v.setMaxLines(2);
+        v.setMinHeight(heightPx);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, heightPx);
+                LinearLayout.LayoutParams.MATCH_PARENT, -2);
         root.addView(v, p);
         return v;
-    }
-
-    /** 响铃卡的按钮：两个长得一模一样（深蓝描边），不诱导老人点「认识」 */
-    private static Button mkRingBtn(Context ctx, String text, boolean unused) {
-        Button b = new Button(ctx);
-        b.setText(text);
-        b.setAllCaps(false);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        b.setTypeface(null, android.graphics.Typeface.BOLD);
-        b.setTextColor(0xFF0A1A33);
-        b.setStateListAnimator(null);
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(0xFFFFFFFF);
-        d.setCornerRadius(dp(ctx, 18));
-        d.setStroke(dp(ctx, 2), 0xFF0A1A33);
-        b.setBackground(d);
-        return b;
-    }
-
-    /** 复问卡的按钮：两个长得一样，不暗示哪个答案"更对" */
-    private static Button mkInCallBtn(Context ctx, String text) {
-        Button b = new Button(ctx);
-        b.setText(text);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        b.setTextColor(0xFF344054);
-        b.setAllCaps(false);
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(0xFFFFFFFF);
-        d.setCornerRadius(dp(ctx, 11));
-        d.setStroke(dp(ctx, 1), 0xFFD0D5DD);
-        b.setBackground(d);
-        return b;
     }
 
     private static int dp(Context ctx, int v) {

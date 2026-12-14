@@ -1,8 +1,8 @@
 package com.yindun.guard;
 
+import static com.yindun.guard.GuardUi.*;
+
 import android.content.Context;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -10,21 +10,20 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
  * ============================================================
- *  Nudge —— 子女远程「提醒妈妈」的全屏提示（蓝色，不是红色）
+ *  Nudge —— 子女远程「提醒妈妈」的全屏提示（浅色）
  * ============================================================
  *
  * 【为什么不用 Shield 那套红屏】
  * 红屏是"我们已经判定你在被骗"，代表拦截。子女点「提醒妈妈」的时候，
  * 我们并不知道老人此刻是不是正在被骗 —— 可能她只是在做饭没接电话。
  * 用红屏会冤枉人，也会让老人以为手机出故障。
- * 所以这里是蓝色、温和、只有一句话：家人正在联系您，先别动手机。
+ * 这里用浅色提示家人正在联系您，请先暂停操作。
  *
  * 【为什么仍然全屏 + 持续振动】
  * 老人手机常常静音扣在桌上。一条通知她看不见；
@@ -145,90 +144,28 @@ final class Nudge {
 
     private static View build(final Context ctx, String who) {
         FrameLayout outer = new FrameLayout(ctx);
-        GradientDrawable bg = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF0B3D91, 0xFF14539E, 0xFF1B6ACB});
-        outer.setBackground(bg);
-
-        LinearLayout root = new LinearLayout(ctx);
-        root.setOrientation(LinearLayout.VERTICAL);
-        // 垂直居中：内容只有标题+一句话+一个按钮，全顶到上面会显得下面空了一大块，
-        // 截图里第一版就是这样，像界面没加载完。
+        outer.setBackgroundColor(BG);
+        LinearLayout root = column(ctx);
         root.setGravity(Gravity.CENTER);
-        int pad = dp(ctx, 28);
-        root.setPadding(pad, dp(ctx, 36), pad, dp(ctx, 36));
-
-        // 顶部小标：说明这条提醒是谁发起的，不是系统报警
-        TextView tag = new TextView(ctx);
-        tag.setText("银盾 · 家人的提醒");
-        tag.setTextSize(13);
-        tag.setTextColor(0xCCFFFFFF);
-        tag.setGravity(Gravity.CENTER);
-        root.addView(tag);
-
-        // 主体：一张白色圆角卡，把"谁在联系您"说清楚
-        LinearLayout card = new LinearLayout(ctx);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER_HORIZONTAL);
-        GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(0xFFFFFFFF);
-        cardBg.setCornerRadius(dp(ctx, 22));
-        card.setBackground(cardBg);
-        card.setPadding(dp(ctx, 24), dp(ctx, 30), dp(ctx, 24), dp(ctx, 30));
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cp.topMargin = dp(ctx, 28);
-        root.addView(card, cp);
-
-        TextView title = new TextView(ctx);
-        title.setText(who + "正在联系您");
-        title.setTextSize(28);
-        title.setTextColor(0xFF0B1220);
-        title.setGravity(Gravity.CENTER);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        int edge = dp(ctx, EDGE);
+        root.setPadding(edge, edge, edge, edge);
+        LinearLayout card = statusCard(ctx, WARN);
+        card.addView(iconRow(R.drawable.ic_phone, WARN, label(ctx, "银盾 · 家人的提醒", NOTE, INK2, MEDIUM)));
+        TextView title = lines(label(ctx, who + "正在联系您", PAGE, INK, BOLD), 1);
+        title.setPadding(0, dp(ctx, 16), 0, dp(ctx, 8));
         card.addView(title);
-
-        TextView sub = new TextView(ctx);
-        sub.setText("请先不要操作手机\n等电话打过来");
-        sub.setTextSize(19);
-        sub.setTextColor(0xFF344054);
-        sub.setGravity(Gravity.CENTER);
-        sub.setLineSpacing(dp(ctx, 8), 1f);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        sp.topMargin = dp(ctx, 16);
-        card.addView(sub, sp);
-
-        // 一句话点明为什么：正在跟人谈钱的时候，这条提醒才有分量
-        // 【字数控制】这行原来写的是"如果电话里有人让您转账、报验证码，请先挂断"，
-        //   在 1080 宽的手机上正好断成"…请先挂 / 断"，一个"断"字单独一行，很难看。
-        //   压到 18 个字以内，一行放得下。
-        TextView why = new TextView(ctx);
-        why.setText("电话里让您转账或报验证码，请先挂断");
-        why.setTextSize(14);
-        why.setTextColor(0xFF667085);
-        why.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        wp.topMargin = dp(ctx, 18);
-        card.addView(why, wp);
-
-        // 唯一的出口：白色实心按钮，一眼知道按哪里
-        Button ok = new Button(ctx);
-        ok.setText("我知道了");
-        ok.setTextSize(19);
-        ok.setTextColor(0xFF0B3D91);
-        ok.setAllCaps(false);
-        GradientDrawable okBg = new GradientDrawable();
-        okBg.setColor(0xFFFFFFFF);
-        okBg.setCornerRadius(dp(ctx, 999));
-        ok.setBackground(okBg);
+        card.addView(label(ctx, "请先暂停操作，等家人打来电话。", BODY, INK2, NORMAL));
+        TextView why = label(ctx, "电话里让您转账或报验证码，请先挂断。", NOTE, INK3, NORMAL);
+        why.setPadding(0, dp(ctx, 8), 0, 0);
+        card.addView(why);
+        root.addView(card);
+        TextView ok = primary(ctx, "我知道了", false);
         ok.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { hide(); }
         });
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 60));
-        op.topMargin = dp(ctx, 36);
+        op.topMargin = dp(ctx, GAP);
         root.addView(ok, op);
 
         outer.addView(root, new FrameLayout.LayoutParams(

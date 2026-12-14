@@ -41,7 +41,7 @@ public final class Notify {
         // ---- 提醒渠道：高优先级，允许横幅 + 声音 + 振动 ----
         NotificationChannel alert = new NotificationChannel(
                 CH_ALERT, "家人提醒", NotificationManager.IMPORTANCE_HIGH);
-        alert.setDescription("妈妈手机发现可疑情况时立刻提醒");
+        alert.setDescription("家人手机发现可疑情况时立刻提醒");
         alert.enableVibration(true);
         alert.setVibrationPattern(new long[]{0, 260, 140, 260});
         alert.enableLights(true);
@@ -60,7 +60,7 @@ public final class Notify {
         // ---- 常驻渠道：低优先级，不响不震，用户知道有这个 App 在跑 ----
         NotificationChannel bg = new NotificationChannel(
                 CH_BG, "守护状态", NotificationManager.IMPORTANCE_LOW);
-        bg.setDescription("保持与妈妈手机的连接");
+        bg.setDescription("保持与家人手机的连接");
         bg.setShowBadge(false);
         nm.createNotificationChannel(bg);
     }
@@ -69,8 +69,8 @@ public final class Notify {
     public static Notification bg(Context ctx) {
         Notification.Builder b = builder(ctx, CH_BG)
                 .setContentTitle("银盾正在守护")
-                .setContentText("妈妈手机上的可疑情况会立刻推到这里")
-                .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                .setContentText("家人手机上的可疑情况会立刻推到这里")
+                .setSmallIcon(R.drawable.ic_shield).setColor(Ui.BRAND)
                 .setOngoing(true)
                 .setShowWhen(false);
         Intent it = new Intent(ctx, MainActivity.class);
@@ -89,15 +89,16 @@ public final class Notify {
         // 别在这里另写一句"妈妈可能正在被诈骗"—— 会和正文重复，
         // 第一版就是标题正文都成了"妈妈收到可疑…"，看着像 bug。
         // 只在高危/阻断级别前面加个前缀，让子女一眼看出严重程度。
-        String head = a.title != null && a.title.length() > 0 ? a.title : "妈妈手机有情况";
-        if ("block".equals(a.level)) head = "已拦下 · " + head;
-        else if ("high".equals(a.level)) head = "高危 · " + head;
+        String head = a.title != null && a.title.length() > 0 ? AlertCopy.named(AlertCopy.title(a.title), Conf.get().elderName()) : Conf.get().elderName() + "手机有情况";
+        if ("block".equals(a.level)) head = "已拦截 · " + head;
+        else if ("high".equals(a.level)) head = "高风险 · " + head;
 
+        String body = AlertCopy.named(AlertCopy.body(a.body), Conf.get().elderName());
         Notification.Builder b = builder(ctx, CH_ALERT)
                 .setContentTitle(head)
-                .setContentText(a.body)
-                .setStyle(new Notification.BigTextStyle().bigText(a.body))
-                .setSmallIcon(android.R.drawable.stat_sys_warning)
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setSmallIcon(R.drawable.ic_warning).setColor(a.rank() >= 3 ? Ui.BAD : Ui.WARN)
                 .setAutoCancel(true)
                 .setShowWhen(true)
                 .setPriority(Notification.PRIORITY_HIGH)

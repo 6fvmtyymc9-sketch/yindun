@@ -1,18 +1,16 @@
 package com.yindun.guard;
 
+import static com.yindun.guard.GuardUi.*;
+
 import android.content.Context;
-import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -55,7 +53,7 @@ public class AlertSheet {
             "当前阶段：制造恐慌，向您施加压力",
             "当前阶段：要求保密，隔离家人",
             "当前阶段：索要钱款，已进入最后一步"};
-    private static final int[] STAGE_COLOR = {0xFFF79009, 0xFFF97066, 0xFFF04438, 0xFFB42318};
+    private static final int[] STAGE_COLOR = {WARN, WARN, BAD, BAD};
 
     /**
      * @param level    warn / high / block
@@ -124,46 +122,37 @@ public class AlertSheet {
         boolean hot = "high".equals(level) || "block".equals(level);
 
         FrameLayout dim = new FrameLayout(ctx);
-        dim.setBackgroundColor(0x8C0B1220);
-
-        LinearLayout card = new LinearLayout(ctx);
-        card.setTag("card");
-        card.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable cbg = new GradientDrawable();
-        cbg.setColor(Color.WHITE);
-        float r = dp(ctx, 30);
-        cbg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        card.setBackground(cbg);
-        card.setPadding(dp(ctx, 22), dp(ctx, 22), dp(ctx, 22), dp(ctx, 28));
-        FrameLayout.LayoutParams pc = new FrameLayout.LayoutParams(-1, -2);
-        pc.gravity = Gravity.BOTTOM;
-        dim.addView(card, pc);
+        dim.setBackgroundColor(INK);
+        dim.getBackground().setAlpha(116);
+        LinearLayout card = statusCard(ctx, hot ? BAD : WARN);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(ctx);
+        scroll.setTag("card");
+        scroll.addView(card);
+        int edge = dp(ctx, EDGE);
+        FrameLayout.LayoutParams pc = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        pc.setMargins(edge, edge, edge, edge);
+        dim.addView(scroll, pc);
 
         // ---------- 抬头 ----------
         LinearLayout head = row(ctx);
         head.addView(AlarmView.mark(ctx), new LinearLayout.LayoutParams(dp(ctx, 28), dp(ctx, 28)));
-        TextView brand = tv(ctx, "银盾 · 通话复盘", 15, 0xFF475467, true);
+        TextView brand = tv(ctx, "银盾 · 通话复盘", NOTE, INK2, true);
         LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(0, -2, 1f);
         pb.leftMargin = dp(ctx, 8);
         head.addView(brand, pb);
-        head.addView(tv(ctx, new SimpleDateFormat("HH:mm", Locale.CHINA).format(new Date()), 15, 0xFF667085, false));
+        head.addView(tv(ctx, new SimpleDateFormat("HH:mm", Locale.CHINA).format(new Date()), NOTE, INK3, false));
         card.addView(head);
 
         // ---------- 风险标签 + 大标题 ----------
-        TextView badge = tv(ctx, hot ? "高风险" : "中风险", 15, hot ? 0xFFB42318 : 0xFFB54708, true);
-        GradientDrawable bbg = new GradientDrawable();
-        bbg.setColor(hot ? 0xFFFEE4E2 : 0xFFFEF0C7);
-        bbg.setCornerRadius(dp(ctx, 12));
-        badge.setBackground(bbg);
-        badge.setPadding(dp(ctx, 10), dp(ctx, 3), dp(ctx, 10), dp(ctx, 3));
+        TextView badge = tag(ctx, hot ? "高风险" : "可疑", hot ? BAD : WARN);
         LinearLayout.LayoutParams pBadge = new LinearLayout.LayoutParams(-2, -2);
         pBadge.topMargin = dp(ctx, 16);
         card.addView(badge, pBadge);
 
-        TextView title = tv(ctx, hot ? "刚才的通话\n疑似诈骗" : "刚才的通话\n存在可疑内容", 30, 0xFF0B1220, true);
+        TextView title = tv(ctx, hot ? "刚才的通话\n疑似诈骗" : "刚才的通话\n存在可疑内容", STATUS, INK, true);
         title.setLineSpacing(dp(ctx, 4), 1f);
         LinearLayout.LayoutParams pt = new LinearLayout.LayoutParams(-1, -2);
-        pt.topMargin = dp(ctx, 10);
+        pt.topMargin = dp(ctx, 8);
         card.addView(title, pt);
 
         // ---------- 骗局进度：4 段 ----------
@@ -172,25 +161,25 @@ public class AlertSheet {
         for (int i = 1; i <= 4; i++) {
             View b = new View(ctx);
             GradientDrawable g = new GradientDrawable();
-            g.setColor(i <= stage ? STAGE_COLOR[i - 1] : 0xFFE4E8EE);
+            g.setColor(i <= stage ? STAGE_COLOR[i - 1] : LINE);
             g.setCornerRadius(dp(ctx, 4));
             b.setBackground(g);
             LinearLayout.LayoutParams pbar = new LinearLayout.LayoutParams(0, dp(ctx, 8), 1f);
-            if (i > 1) pbar.leftMargin = dp(ctx, 6);
+            if (i > 1) pbar.leftMargin = dp(ctx, 4);
             bars.addView(b, pbar);
-            TextView l = tv(ctx, STAGE_NAME[i], 15, i == stage ? 0xFFB42318 : 0xFF667085, i == stage);
-            l.setGravity(Gravity.CENTER);
+            TextView l = tv(ctx, STAGE_NAME[i], TIME, i == stage ? BAD : INK3, i == stage);
+            lines(l, 1).setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(0, -2, 1f);
-            if (i > 1) pl.leftMargin = dp(ctx, 6);
+            if (i > 1) pl.leftMargin = dp(ctx, 4);
             labels.addView(l, pl);
         }
         LinearLayout.LayoutParams pBars = new LinearLayout.LayoutParams(-1, -2);
         pBars.topMargin = dp(ctx, 16);
         card.addView(bars, pBars);
         LinearLayout.LayoutParams pLab = new LinearLayout.LayoutParams(-1, -2);
-        pLab.topMargin = dp(ctx, 6);
+        pLab.topMargin = dp(ctx, 4);
         card.addView(labels, pLab);
-        TextView say = tv(ctx, STAGE_SAY[stage], 18, stage >= 3 ? 0xFFB42318 : 0xFFB54708, true);
+        TextView say = tv(ctx, STAGE_SAY[stage], SECTION, stage >= 3 ? BAD : WARN, true);
         LinearLayout.LayoutParams pSay = new LinearLayout.LayoutParams(-1, -2);
         pSay.topMargin = dp(ctx, 8);
         card.addView(say, pSay);
@@ -201,18 +190,18 @@ public class AlertSheet {
             for (String q : quotes) {
                 if (q == null || q.trim().length() == 0 || shown >= 2) continue;
                 if (shown == 0) {
-                    TextView lab = tv(ctx, "通话中的关键语句", 15, 0xFF667085, false);
+                    TextView lab = tv(ctx, "通话中的关键语句", NOTE, INK3, false);
                     LinearLayout.LayoutParams pq = new LinearLayout.LayoutParams(-1, -2);
-                    pq.topMargin = dp(ctx, 14);
+                    pq.topMargin = dp(ctx, 12);
                     card.addView(lab, pq);
                 }
-                TextView qt = tv(ctx, "“" + q.trim() + "”", 20, 0xFF0B1220, false);
+                TextView qt = tv(ctx, "“" + q.trim() + "”", BODY, INK, false);
                 qt.setLineSpacing(dp(ctx, 3), 1f);
                 GradientDrawable qbg = new GradientDrawable();
-                qbg.setColor(0xFFF3F5F8);
+                qbg.setColor(BG);
                 qbg.setCornerRadius(dp(ctx, 16));
                 qt.setBackground(qbg);
-                qt.setPadding(dp(ctx, 14), dp(ctx, 10), dp(ctx, 14), dp(ctx, 10));
+                qt.setPadding(dp(ctx, 12), dp(ctx, 8), dp(ctx, 12), dp(ctx, 8));
                 LinearLayout.LayoutParams pq = new LinearLayout.LayoutParams(-1, -2);
                 pq.topMargin = dp(ctx, 8);
                 card.addView(qt, pq);
@@ -222,22 +211,22 @@ public class AlertSheet {
 
         // ---------- 建议 ----------
         String tip = (advice == null || advice.trim().length() == 0) ? "如有疑问，请先联系家人核实。" : advice.trim();
-        TextView adv = tv(ctx, "请暂缓转账。" + tip, 20, 0xFF344054, false);
+        TextView adv = tv(ctx, "请暂缓转账。" + tip, BODY, INK2, false);
         adv.setLineSpacing(dp(ctx, 3), 1f);
         LinearLayout.LayoutParams pa = new LinearLayout.LayoutParams(-1, -2);
-        pa.topMargin = dp(ctx, 14);
+        pa.topMargin = dp(ctx, 12);
         card.addView(adv, pa);
 
         // ---------- 按钮 ----------
         LinearLayout btns = row(ctx);
-        Button call = btn(ctx, "联系女儿", true);
-        Button ok = btn(ctx, "我已知晓", false);
-        btns.addView(call, new LinearLayout.LayoutParams(0, dp(ctx, 66), 3f));
-        LinearLayout.LayoutParams pOk = new LinearLayout.LayoutParams(0, dp(ctx, 66), 2f);
-        pOk.leftMargin = dp(ctx, 10);
+        TextView call = primary(ctx, "打给女儿", true);
+        TextView ok = secondary(ctx, "我已知晓");
+        btns.addView(call, new LinearLayout.LayoutParams(0, dp(ctx, 56), 3f));
+        LinearLayout.LayoutParams pOk = new LinearLayout.LayoutParams(0, dp(ctx, 56), 2f);
+        pOk.leftMargin = dp(ctx, 8);
         btns.addView(ok, pOk);
         LinearLayout.LayoutParams pBtns = new LinearLayout.LayoutParams(-1, -2);
-        pBtns.topMargin = dp(ctx, 18);
+        pBtns.topMargin = dp(ctx, 16);
         card.addView(btns, pBtns);
         call.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -253,46 +242,18 @@ public class AlertSheet {
             }
         });
 
-        TextView foot = tv(ctx, pushed ? "✓ 已同步通知您的女儿" : "未能通知女儿，请主动与她联系",
-                16, pushed ? 0xFF0F7A4A : 0xFF667085, pushed);
+        TextView foot = tv(ctx, pushed ? "已同步通知您的女儿" : "未能通知女儿，请主动与她联系",
+                NOTE, pushed ? OK : INK3, pushed);
         foot.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams pf = new LinearLayout.LayoutParams(-1, -2);
-        pf.topMargin = dp(ctx, 14);
+        pf.topMargin = dp(ctx, 12);
         card.addView(foot, pf);
 
         return dim;
     }
 
-    private static LinearLayout row(Context ctx) {
-        LinearLayout l = new LinearLayout(ctx);
-        l.setOrientation(LinearLayout.HORIZONTAL);
-        l.setGravity(Gravity.CENTER_VERTICAL);
-        return l;
-    }
-
     private static TextView tv(Context ctx, String s, int sp, int color, boolean bold) {
-        TextView t = new TextView(ctx);
-        t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTextColor(color);
-        if (bold) t.setTypeface(null, Typeface.BOLD);
-        return t;
-    }
-
-    private static Button btn(Context ctx, String s, boolean primary) {
-        Button b = new Button(ctx);
-        b.setText(s);
-        b.setAllCaps(false);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, primary ? 22 : 20);
-        b.setTypeface(null, Typeface.BOLD);
-        b.setTextColor(primary ? Color.WHITE : 0xFF0B1220);
-        b.setStateListAnimator(null);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(primary ? 0xFF0A1A33 : Color.WHITE);
-        g.setCornerRadius(dp(ctx, 20));
-        if (!primary) g.setStroke(dp(ctx, 1), 0xFFDDE2EA);
-        b.setBackground(g);
-        return b;
+        return label(ctx, s, sp, color, bold ? BOLD : NORMAL);
     }
 
     private static int dp(Context ctx, int v) {

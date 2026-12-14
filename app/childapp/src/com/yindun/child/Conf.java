@@ -47,11 +47,37 @@ public final class Conf {
     public String server() {
         String s = sp.getString("server", "");
         if (s == null || s.length() == 0) s = ServerGen.BASE;
-        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
-        return s;
+        return normServer(s);
     }
 
-    public void server(String v) { sp.edit().putString("server", v.trim()).apply(); }
+    public void server(String v) { sp.edit().putString("server", normServer(v)).apply(); }
+
+    /**
+     * 把手工输入的地址规范成可用形式（2026-12-14）。
+     *
+     * 【为什么需要】设置页允许子女手输服务器地址，而中文输入法会把 : / . 打成
+     * 全角（：／。），存进去之后 URL 解析直接抛 MalformedURLException，
+     * 界面上却只显示「正在连接云端…」，看不出是地址写错了。
+     * 这里统一转半角、去空白、补齐协议，旧数据读出来也能自动救回。
+     */
+    private static String normServer(String v) {
+        if (v == null) return "";
+        StringBuilder b = new StringBuilder(v.length());
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            switch (c) {
+                case '：': b.append(':'); break;
+                case '／': b.append('/'); break;
+                case '。': case '．': b.append('.'); break;
+                case '\u3000': case ' ': break;
+                default: b.append(c);
+            }
+        }
+        String s = b.toString();
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        if (s.length() > 0 && !s.contains("://")) s = "http://" + s;
+        return s;
+    }
 
     // ==========================================================================
     //  老人名单

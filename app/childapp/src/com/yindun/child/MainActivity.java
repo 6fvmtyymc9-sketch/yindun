@@ -17,6 +17,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -156,8 +157,8 @@ public class MainActivity extends Activity implements Hub.Listener {
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
         tvName = text("妈妈", 19, INK, true);
         nameRow.addView(tvName);
-        TextView caret = text("▾", 13, INK3, true);
-        caret.setPadding(dp(6), dp(5), 0, 0);
+        TextView caret = text("▾", 11, INK3, true);
+        caret.setPadding(dp(7), dp(6), 0, 0);
         nameRow.addView(caret);
         who.addView(nameRow);
         tvState = text("连接中", 13, INK3, false);
@@ -172,38 +173,39 @@ public class MainActivity extends Activity implements Hub.Listener {
         };
         who.setOnClickListener(pick);
         av.setOnClickListener(pick);
-        TextView set = text("设置", 15, INK, true);
+        TextView set = text("设置", 14, INK, true);
         set.setGravity(Gravity.CENTER);
-        GradientDrawable sb = round(CARD, 22);
+        GradientDrawable sb = round(CARD, 20);
         sb.setStroke(dp(1), LINE2);
         set.setBackground(sb);
         set.setPadding(dp(16), 0, dp(16), 0);
         set.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showSettings(); }
         });
-        head.addView(set, new LinearLayout.LayoutParams(-2, dp(44)));
+        head.addView(set, new LinearLayout.LayoutParams(-2, dp(40)));
         col.addView(head);
 
         // ---------- 未配对提示 ----------
+        // 白底细描边，不用整块蓝底：这是「补充说明」，不该和下面的风险汇总抢注意力
         LinearLayout pb = vbox();
-        GradientDrawable pbg = round(SKY_BG, 18);
-        pbg.setStroke(dp(1), 0xFFC7D7FE);
+        GradientDrawable pbg = round(CARD, 16);
+        pbg.setStroke(dp(1), 0xFFD6E2FB);
         pb.setBackground(pbg);
-        pb.setPadding(dp(16), dp(14), dp(16), dp(14));
-        pb.addView(text("尚未与老人手机配对", 16, INK, true));
-        TextView pbt = text("当前显示的是公开演示数据。请在老人手机「银盾 → 设置 → 初始设置向导」中获取 6 位配对码。", 14, INK2, false);
-        pbt.setLineSpacing(dp(3), 1f);
+        pb.setPadding(dp(16), dp(16), dp(16), dp(16));
+        pb.addView(text("尚未与老人手机配对", 15, INK, true));
+        TextView pbt = text("当前显示的是公开演示数据。请在老人手机「银盾 → 设置 → 初始设置向导」中获取 6 位配对码。", 13, INK3, false);
+        pbt.setLineSpacing(dp(5), 1f);
         LinearLayout.LayoutParams pbtl = new LinearLayout.LayoutParams(-1, -2);
-        pbtl.topMargin = dp(4);
+        pbtl.topMargin = dp(6);
         pb.addView(pbt, pbtl);
-        TextView pbBtn = text("输入配对码", 16, Color.WHITE, true);
+        TextView pbBtn = text("输入配对码", 15, Color.WHITE, true);
         pbBtn.setGravity(Gravity.CENTER);
         pbBtn.setBackground(round(NAVY, 12));
         pbBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showPair(); }
         });
-        LinearLayout.LayoutParams pbbl = new LinearLayout.LayoutParams(-1, dp(46));
-        pbbl.topMargin = dp(12);
+        LinearLayout.LayoutParams pbbl = new LinearLayout.LayoutParams(-1, dp(44));
+        pbbl.topMargin = dp(14);
         pb.addView(pbBtn, pbbl);
         LinearLayout.LayoutParams pbl = new LinearLayout.LayoutParams(-1, -2);
         pbl.topMargin = dp(10);
@@ -226,39 +228,39 @@ public class MainActivity extends Activity implements Hub.Listener {
         lab.setLetterSpacing(0.15f);
         hc.addView(lab);
         LinearLayout numRow = hbox();
-        numRow.setGravity(Gravity.BOTTOM);
+        // 基线对齐：40sp 数字和 20sp 单位底部要落在同一条线上，否则数字看着往下掉
+        numRow.setBaselineAligned(true);
         heroNum = text("0", 40, 0xFFFDA29B, true);
         heroNum.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         heroNum.setIncludeFontPadding(false);
         numRow.addView(heroNum);
-        heroUnit = text("条高风险", 20, Color.WHITE, true);
+        heroUnit = text("条高风险", 18, Color.WHITE, true);
         LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-2, -2);
-        ulp.leftMargin = dp(6);
-        ulp.bottomMargin = dp(3);
+        ulp.leftMargin = dp(7);
         numRow.addView(heroUnit, ulp);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
-        nlp.topMargin = dp(6);
+        nlp.topMargin = dp(4);
         hc.addView(numRow, nlp);
-        heroSub = text("正在同步数据…", 15, 0xFFC3CFE2, false);
-        heroSub.setLineSpacing(dp(3), 1f);
+        heroSub = text("正在同步数据…", 14, 0xFFC3CFE2, false);
+        heroSub.setLineSpacing(dp(4), 1f);
         heroSub.setMaxLines(2);
-        LinearLayout.LayoutParams hslp = new LinearLayout.LayoutParams(dp(240), -2);
+        LinearLayout.LayoutParams hslp = new LinearLayout.LayoutParams(-1, -2);
         hslp.topMargin = dp(6);
         hc.addView(heroSub, hslp);
 
         LinearLayout hb = hbox();
-        TextView callBtn = text("致电" + Conf.get().elderName(), 16, NAVY, true);
+        TextView callBtn = text("致电" + Conf.get().elderName(), 15, NAVY, true);
         callBtn.setTag("heroCall");
         callBtn.setGravity(Gravity.CENTER);
         callBtn.setBackground(round(Color.WHITE, 14));
         callBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { callElder(); }
         });
-        hb.addView(callBtn, new LinearLayout.LayoutParams(0, dp(46), 1f));
-        TextView detBtn = text("查看详情", 16, Color.WHITE, true);
+        hb.addView(callBtn, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        TextView detBtn = text("查看详情", 15, Color.WHITE, true);
         detBtn.setGravity(Gravity.CENTER);
         GradientDrawable db = round(0x00000000, 14);
-        db.setStroke(dp(1), 0x4DFFFFFF);
+        db.setStroke(dp(1), 0x66FFFFFF);
         detBtn.setBackground(db);
         detBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -266,24 +268,24 @@ public class MainActivity extends Activity implements Hub.Listener {
                 else Toast.makeText(MainActivity.this, "暂无待处理的预警", Toast.LENGTH_SHORT).show();
             }
         });
-        LinearLayout.LayoutParams dblp = new LinearLayout.LayoutParams(0, dp(46), 1f);
+        LinearLayout.LayoutParams dblp = new LinearLayout.LayoutParams(0, dp(48), 1f);
         dblp.leftMargin = dp(10);
         hb.addView(detBtn, dblp);
         LinearLayout.LayoutParams hblp = new LinearLayout.LayoutParams(-1, -2);
-        hblp.topMargin = dp(14);
+        hblp.topMargin = dp(16);
         hc.addView(hb, hblp);
 
         View hr = new View(this);
-        hr.setBackgroundColor(0x1AFFFFFF);
+        hr.setBackgroundColor(0x1FFFFFFF);
         LinearLayout.LayoutParams hrlp = new LinearLayout.LayoutParams(-1, dp(1));
-        hrlp.topMargin = dp(14);
+        hrlp.topMargin = dp(16);
         hc.addView(hr, hrlp);
         LinearLayout stats = hbox();
         statTotal = stat(stats, "预警总数");
         statHigh = stat(stats, "高风险");
         statLast = stat(stats, "最近预警");
         LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(-1, -2);
-        stlp.topMargin = dp(12);
+        stlp.topMargin = dp(14);
         hc.addView(stats, stlp);
         LinearLayout.LayoutParams herolp = new LinearLayout.LayoutParams(-1, -2);
         herolp.topMargin = dp(10);
@@ -322,10 +324,15 @@ public class MainActivity extends Activity implements Hub.Listener {
 
     private TextView stat(LinearLayout parent, String label) {
         LinearLayout c = vbox();
-        TextView n = text("0", 19, Color.WHITE, true);
+        TextView n = text("0", 20, Color.WHITE, true);
         n.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        n.setIncludeFontPadding(false);
         c.addView(n);
-        c.addView(text(label, 12, 0xFF8FA3C4, false));
+        TextView l = text(label, 11, 0xFF8FA3C4, false);
+        l.setLetterSpacing(0.04f);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
+        llp.topMargin = dp(5);
+        c.addView(l, llp);
         parent.addView(c, new LinearLayout.LayoutParams(0, -2, 1f));
         return n;
     }
@@ -431,34 +438,64 @@ public class MainActivity extends Activity implements Hub.Listener {
         // ---------- 分类按钮 ----------
         for (TextView t : tabs) {
             boolean on = t.getText().toString().equals(filter);
-            t.setBackground(on ? round(CARD, 10) : null);
+            if (on) {
+                GradientDrawable tg = round(CARD, 10);
+                tg.setStroke(dp(1), 0xFFDCE2EA);
+                t.setBackground(tg);
+            } else {
+                t.setBackground(null);
+            }
+            t.setElevation(on ? dp(1) : 0);
             t.setTextColor(on ? INK : INK2);
             t.setTypeface(null, on ? Typeface.BOLD : Typeface.NORMAL);
         }
 
         // ---------- 时间线 ----------
         listBox.removeAllViews();
+
+        // 先数一遍当前分类有多少条，标题右侧直接给出条数，
+        // 子女不用自己数卡片（切换分类时这个数字也跟着变）
+        int total = 0;
+        for (Alert a : list) {
+            if ("全部".equals(filter) || filter.equals(a.channelWord())) total++;
+        }
+        LinearLayout hd = hbox();
+        TextView sec = text("预警记录", 12, 0xFF98A2B3, false);
+        sec.setLetterSpacing(0.06f);
+        hd.addView(sec, new LinearLayout.LayoutParams(0, -2, 1f));
+        hd.addView(text("共 " + total + " 条", 12, 0xFF98A2B3, false));
+        hd.setPadding(dp(4), 0, dp(4), dp(10));
+        listBox.addView(hd);
+
         int shown = 0;
         for (Alert a : list) {
             if (!"全部".equals(filter) && !filter.equals(a.channelWord())) continue;
-            if (shown == 0) {
-                TextView sec = text("预警记录", 13, INK3, false);
-                sec.setPadding(dp(4), 0, 0, dp(8));
-                listBox.addView(sec);
-            }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.bottomMargin = dp(10);
+            lp.bottomMargin = dp(12);
             listBox.addView(card(a), lp);
             shown++;
         }
         if (shown == 0) {
+            // 空列表最容易被误读成「妈妈没事」，所以给一个明确的图形占位，
+            // 别只留一行灰字飘在中间
+            LinearLayout eb = vbox();
+            eb.setGravity(Gravity.CENTER_HORIZONTAL);
+            eb.setPadding(0, dp(36), 0, dp(10));
+            TextView ic = text("—", 22, 0xFF98A2B3, false);
+            ic.setGravity(Gravity.CENTER);
+            GradientDrawable icbg = round(CARD, 28);
+            icbg.setStroke(dp(1), 0xFFE4E8EE);
+            ic.setBackground(icbg);
+            eb.addView(ic, new LinearLayout.LayoutParams(dp(56), dp(56)));
             TextView empty = text(list.isEmpty()
                     ? "暂无预警记录。\n当" + name + "收到可疑短信、可疑来电，\n或在通话中进行转账操作时，将实时推送至此。"
-                    : "该分类暂无预警记录", 14, INK3, false);
+                    : "该分类暂无预警记录", 14, 0xFF98A2B3, false);
             empty.setGravity(Gravity.CENTER);
-            empty.setLineSpacing(dp(5), 1f);
-            empty.setPadding(dp(10), dp(40), dp(10), dp(10));
-            listBox.addView(empty);
+            empty.setLineSpacing(dp(7), 1f);
+            LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-1, -2);
+            elp.topMargin = dp(14);
+            eb.addView(empty, elp);
+            listBox.addView(eb);
         }
     }
 
@@ -468,29 +505,44 @@ public class MainActivity extends Activity implements Hub.Listener {
         return n;
     }
 
-    /** 一条提醒：等级 + 来源 + 时间 / 标题 / 骗局进度 / 原话 / 处理 */
+    /** 一条提醒：等级色条 + 等级 + 来源 + 时间 / 标题 / 骗局进度 / 原话 / 处理 */
     private View card(final Alert a) {
-        LinearLayout c = vbox();
-        GradientDrawable bg = round(CARD, 20);
-        bg.setStroke(dp(1), LINE);
-        c.setBackground(bg);
-        c.setPadding(dp(16), dp(14), dp(16), dp(14));
         boolean done = Conf.get().handled(a.id);
-        if (done) c.setAlpha(0.6f);
+
+        // 外层负责圆角、描边、阴影；左侧 3dp 竖条按等级上色，
+        // 上下滑动时不用逐条读字就能分出轻重
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.HORIZONTAL);
+        GradientDrawable bg = round(CARD, 18);
+        bg.setStroke(dp(1), LINE);
+        outer.setBackground(bg);
+        outer.setClipToOutline(true);
+        outer.setElevation(dp(1));
+
+        View bar = new View(this);
+        bar.setBackgroundColor(done ? 0xFFD0D5DD : toneOf(a));
+        outer.addView(bar, new LinearLayout.LayoutParams(dp(3), -1));
+
+        LinearLayout c = vbox();
+        c.setPadding(dp(14), dp(15), dp(16), dp(15));
+        outer.addView(c, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (done) c.setAlpha(0.62f);
 
         LinearLayout r1 = hbox();
         r1.addView(badge(a));
-        TextView src = text(source(a), 13, INK3, false);
+        TextView src = text(source(a), 12, 0xFF98A2B3, false);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, -2, 1f);
         slp.leftMargin = dp(8);
         r1.addView(src, slp);
-        r1.addView(text(a.time, 13, INK3, false));
+        r1.addView(text(a.time, 12, 0xFF98A2B3, false));
         c.addView(r1);
 
-        TextView title = text(a.title.length() > 0 ? a.title : "可疑情况", 17, INK, true);
-        title.setLineSpacing(dp(2), 1f);
+        TextView title = text(a.title.length() > 0 ? a.title : "可疑情况", 16, INK, true);
+        title.setLineSpacing(dp(5), 1f);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
-        tlp.topMargin = dp(10);
+        tlp.topMargin = dp(9);
         c.addView(title, tlp);
 
         int st = stageOf(a);
@@ -502,7 +554,7 @@ public class MainActivity extends Activity implements Hub.Listener {
             swlp.leftMargin = dp(10);
             sr.addView(sw, swlp);
             LinearLayout.LayoutParams srlp = new LinearLayout.LayoutParams(-1, -2);
-            srlp.topMargin = dp(10);
+            srlp.topMargin = dp(9);
             c.addView(sr, srlp);
         }
 
@@ -510,52 +562,73 @@ public class MainActivity extends Activity implements Hub.Listener {
         String plain = stripQuotes(a.body);
         if (plain.length() > 0) {
             TextView b = text(plain, 14, INK2, false);
-            b.setLineSpacing(dp(3), 1f);
+            b.setLineSpacing(dp(4), 1f);
             b.setMaxLines(3);
+            b.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
             blp.topMargin = dp(8);
             c.addView(b, blp);
         }
         for (int i = 0; i < qs.size() && i < 2; i++) {
             TextView q = text("“" + qs.get(i) + "”", 13, INK2, false);
-            q.setBackground(round(BG, 8));
-            q.setPadding(dp(9), dp(5), dp(9), dp(5));
+            q.setBackground(round(0xFFF4F6F9, 8));
+            q.setPadding(dp(10), dp(6), dp(10), dp(6));
             LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-2, -2);
-            qlp.topMargin = dp(6);
+            qlp.topMargin = dp(7);
             c.addView(q, qlp);
         }
         if (a.summary != null && a.summary.length() > 0) {
             TextView sm = text("AI 摘要：" + a.summary, 13, SKY, false);
             sm.setBackground(round(SKY_BG, 10));
             sm.setPadding(dp(10), dp(8), dp(10), dp(8));
-            sm.setLineSpacing(dp(2), 1f);
+            sm.setLineSpacing(dp(3), 1f);
             LinearLayout.LayoutParams smlp = new LinearLayout.LayoutParams(-1, -2);
-            smlp.topMargin = dp(8);
+            smlp.topMargin = dp(9);
             c.addView(sm, smlp);
         }
 
         if (a.rank() >= 2) {
-            TextView go = text(done ? "已处理" : "查看并处理 ›", 14, done ? OK : BLUE, true);
-            go.setGravity(Gravity.END);
+            View hr = new View(this);
+            hr.setBackgroundColor(0xFFF0F2F5);
+            LinearLayout.LayoutParams hrlp = new LinearLayout.LayoutParams(-1, dp(1));
+            hrlp.topMargin = dp(13);
+            c.addView(hr, hrlp);
+
+            LinearLayout fr = new LinearLayout(this);
+            fr.setOrientation(LinearLayout.HORIZONTAL);
+            fr.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            TextView go = text(done ? "已处理" : "查看并处理", 13, done ? OK : BLUE, true);
+            fr.addView(go);
+            TextView arw = text("›", 16, done ? OK : BLUE, true);
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, -2);
+            alp.leftMargin = dp(4);
+            fr.addView(arw, alp);
             LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
-            glp.topMargin = dp(8);
-            c.addView(go, glp);
+            glp.topMargin = dp(10);
+            c.addView(fr, glp);
         }
         c.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openDetail(a); }
         });
-        return c;
+        return outer;
+    }
+
+    /** 卡片左侧竖条的颜色：红=高危、橙=中风险、蓝=留意 */
+    private int toneOf(Alert a) {
+        if (a.rank() >= 3) return 0xFFF04438;
+        if (a.rank() == 2) return 0xFFF79009;
+        return 0xFF2B6CF6;
     }
 
     private TextView badge(Alert a) {
         int fg, bg;
         String w;
-        if (a.rank() >= 3) { fg = RED; bg = RED_BG; w = "block".equals(a.level) && !"通话复盘".equals(source(a)) ? "已拦截" : "高风险"; }
+        if (a.rank() >= 3) { fg = RED; bg = RED_BG; w = "block".equals(a.level) && !"通话复盘".equals(source(a)) ? "已拦截" : "高危"; }
         else if (a.rank() == 2) { fg = AMB; bg = AMB_BG; w = "中风险"; }
-        else { fg = SKY; bg = SKY_BG; w = "低风险"; }
+        else { fg = SKY; bg = SKY_BG; w = "留意"; }
         TextView t = text(w, 12, fg, true);
         t.setBackground(round(bg, 8));
-        t.setPadding(dp(8), dp(3), dp(8), dp(3));
+        t.setPadding(dp(9), dp(4), dp(9), dp(4));
         return t;
     }
 
@@ -578,13 +651,13 @@ public class MainActivity extends Activity implements Hub.Listener {
 
         LinearLayout bar = hbox();
         bar.setPadding(dp(6), 0, dp(16), 0);
-        TextView back = text("‹", 30, INK, false);
+        TextView back = text("‹", 26, INK, false);
         back.setGravity(Gravity.CENTER);
         back.setContentDescription("返回");
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { closeDetail(); }
         });
-        bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(56)));
+        bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(52)));
         bar.addView(text("预警详情", 17, INK, true));
         root.addView(bar);
 
@@ -606,12 +679,27 @@ public class MainActivity extends Activity implements Hub.Listener {
         slp.leftMargin = dp(8);
         r1.addView(src, slp);
         sum.addView(r1);
-        TextView title = text(a.title.length() > 0 ? a.title : "可疑情况", 20, INK, true);
-        title.setLineSpacing(dp(3), 1f);
+        // 标题里的「（冒充客服退款）」是补充说明，跟着正文一起排会在词中间断行。
+        // 详情页把括号内容拆成一行小字，主标题才能完整落在一行里。
+        String full = a.title.length() > 0 ? a.title : "可疑情况";
+        String main = full, sub = null;
+        int pi = full.indexOf('（');
+        if (pi > 0 && full.endsWith("）")) {
+            main = full.substring(0, pi).trim();
+            sub = full.substring(pi + 1, full.length() - 1).trim();
+        }
+        TextView title = text(main, 18, INK, true);
+        title.setLineSpacing(dp(4), 1f);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
         tlp.topMargin = dp(12);
         sum.addView(title, tlp);
-        TextView meta = text("时间 " + a.time + "   ·   来源 " + source(a), 13, INK3, false);
+        if (sub != null && sub.length() > 0) {
+            TextView st = text(sub, 13, 0xFF98A2B3, false);
+            LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(-1, -2);
+            stlp.topMargin = dp(5);
+            sum.addView(st, stlp);
+        }
+        TextView meta = text("时间 " + a.time, 12, 0xFF98A2B3, false);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, -2);
         mlp.topMargin = dp(6);
         sum.addView(meta, mlp);
@@ -623,7 +711,8 @@ public class MainActivity extends Activity implements Hub.Listener {
             LinearLayout.LayoutParams hrlp = new LinearLayout.LayoutParams(-1, dp(1));
             hrlp.topMargin = dp(14);
             sum.addView(hr, hrlp);
-            TextView sl = text("骗局进度", 13, INK3, false);
+            TextView sl = text("骗局进度", 12, 0xFF98A2B3, false);
+            sl.setLetterSpacing(0.06f);
             LinearLayout.LayoutParams sllp = new LinearLayout.LayoutParams(-1, -2);
             sllp.topMargin = dp(12);
             sum.addView(sl, sllp);
@@ -662,15 +751,15 @@ public class MainActivity extends Activity implements Hub.Listener {
                 what.addView(sm, lp);
             }
             if (plain.length() > 0) {
-                TextView b = text(plain, 15, INK2, false);
-                b.setLineSpacing(dp(4), 1f);
+                TextView b = text(plain, 14, INK2, false);
+                b.setLineSpacing(dp(5), 1f);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.topMargin = dp(8);
                 what.addView(b, lp);
             }
             for (String q : qs) {
-                TextView qt = text("“" + q + "”", 14, INK, false);
-                qt.setBackground(round(BG, 10));
+                TextView qt = text("“" + q + "”", 13, INK2, false);
+                qt.setBackground(round(0xFFF4F6F9, 10));
                 qt.setPadding(dp(10), dp(8), dp(10), dp(8));
                 qt.setLineSpacing(dp(2), 1f);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -718,7 +807,7 @@ public class MainActivity extends Activity implements Hub.Listener {
             LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(dp(22), dp(22));
             nlp.topMargin = dp(1);
             row.addView(n, nlp);
-            TextView s = text(steps[i], 15, INK, false);
+            TextView s = text(steps[i], 14, INK, false);
             s.setLineSpacing(dp(3), 1f);
             LinearLayout.LayoutParams slp2 = new LinearLayout.LayoutParams(0, -2, 1f);
             slp2.leftMargin = dp(10);
@@ -741,19 +830,17 @@ public class MainActivity extends Activity implements Hub.Listener {
         LinearLayout act = hbox();
         act.setBackgroundColor(CARD);
         act.setPadding(dp(16), dp(12), dp(16), dp(16));
-        TextView call = text("致电" + name, 16, Color.WHITE, true);
+        TextView call = text("致电" + name, 15, Color.WHITE, true);
         call.setGravity(Gravity.CENTER);
         call.setBackground(round(NAVY, 14));
         call.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { callElder(); }
         });
-        act.addView(call, new LinearLayout.LayoutParams(0, dp(50), 2f));
+        act.addView(call, new LinearLayout.LayoutParams(0, dp(48), 2f));
         final boolean done = Conf.get().handled(a.id);
-        TextView mark = text(done ? "撤销处理" : "标记已处理", 15, INK, true);
+        TextView mark = text(done ? "撤销处理" : "标记已处理", 14, INK, true);
         mark.setGravity(Gravity.CENTER);
-        GradientDrawable mb = round(CARD, 14);
-        mb.setStroke(dp(1), LINE2);
-        mark.setBackground(mb);
+        mark.setBackground(round(0xFFF2F4F7, 14));
         mark.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Conf.get().handled(a.id, !done);
@@ -761,7 +848,7 @@ public class MainActivity extends Activity implements Hub.Listener {
                 renderList(last);
             }
         });
-        LinearLayout.LayoutParams mlp2 = new LinearLayout.LayoutParams(0, dp(50), 1f);
+        LinearLayout.LayoutParams mlp2 = new LinearLayout.LayoutParams(0, dp(48), 1f);
         mlp2.leftMargin = dp(10);
         act.addView(mark, mlp2);
         View top = new View(this);
@@ -787,9 +874,10 @@ public class MainActivity extends Activity implements Hub.Listener {
 
     private LinearLayout panel() {
         LinearLayout p = vbox();
-        GradientDrawable g = round(CARD, 20);
+        GradientDrawable g = round(CARD, 18);
         g.setStroke(dp(1), LINE);
         p.setBackground(g);
+        p.setElevation(dp(1));
         p.setPadding(dp(16), dp(16), dp(16), dp(16));
         return p;
     }

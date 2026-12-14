@@ -144,14 +144,18 @@ public class MainActivity extends Activity implements Hub.Listener {
         bar.addView(gear, new LinearLayout.LayoutParams(dp(40), dp(40)));
         page.addView(bar);
 
-        pairBanner = statusCard(this, WARN);
-        pairBanner.addView(label(this, "尚未与老人手机配对", SECTION, INK, BOLD));
-        pairBanner.addView(label(this, "当前仅显示示例，请配对后查看家人的预警。", BODY, INK2, NORMAL), below(4));
-        TextView pair = secondary(this, "输入配对码");
-        pair.setOnClickListener(new View.OnClickListener() {
+        // 未配对时看的是公开演示账号的真实数据：用一条细提示说清楚，不再用大卡片说"仅显示示例"
+        pairBanner = row(this);
+        pairBanner.setGravity(Gravity.CENTER_VERTICAL);
+        pairBanner.setPadding(dp(14), dp(10), dp(10), dp(10));
+        pairBanner.setBackground(shape(this, WARN_BG, 12, WARN_BG));
+        pairBanner.addView(lines(label(this, "正在查看演示数据，配对后只显示家人的预警", NOTE, WARN, NORMAL), 2), flex());
+        TextView pair = lines(label(this, "去配对", NOTE, BRAND, BOLD), 1);
+        pair.setPadding(dp(12), dp(6), dp(4), dp(6));
+        pairBanner.addView(pair);
+        pairBanner.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showPair(); }
         });
-        pairBanner.addView(pair, below(12));
         page.addView(pairBanner, below(16));
         summary = statusCard(this, 0);
         page.addView(summary, below(16));
@@ -217,7 +221,8 @@ public class MainActivity extends Activity implements Hub.Listener {
         boolean live = "live".equals(state);
         dotState.setBackground(shape(this, live ? OK : INK3, 6, BG));
         long minutes = Math.max(0, (System.currentTimeMillis() - synced) / 60000);
-        String sync = synced == 0 ? "守护中" : "守护中 · " + (minutes == 0 ? "刚刚" : minutes + " 分钟前") + "同步";
+        String lead = Conf.get().paired() ? "守护中" : "演示模式";
+        String sync = synced == 0 ? lead : lead + " · " + (minutes == 0 ? "刚刚" : minutes + " 分钟前") + "同步";
         tvState.setText(live ? sync : "正在重新连接…");
         tvState.setOnClickListener("down".equals(state) ? new View.OnClickListener() {
             @Override public void onClick(View v) { Hub.get().restart(); }
@@ -244,7 +249,20 @@ public class MainActivity extends Activity implements Hub.Listener {
     }
 
     private String title(Alert a) {
-        return a.title.isEmpty() ? "可疑情况" : AlertCopy.named(AlertCopy.title(a.title), Conf.get().elderName());
+        String t = a.title.isEmpty() ? "可疑情况" : AlertCopy.named(AlertCopy.title(a.title), Conf.get().elderName());
+        return AlertCopy.titled(t, kind(a));
+    }
+
+    private static String kind(Alert a) {
+        return AlertCopy.kind(a.title, a.body, a.why, a.summary);
+    }
+
+    /** 列表卡片标题：认得出骗局类别就直接说类别，一屏几条才不会长得一模一样 */
+    private String cardTitle(Alert a) {
+        String k = kind(a);
+        if (k.isEmpty()) return title(a);
+        String t = AlertCopy.title(a.title);
+        return "疑似" + k + (t.contains("短信") ? "短信" : t.contains("微信") ? "微信" : t.contains("电话") || t.contains("来电") ? "电话" : "");
     }
 
     private String excerpt(Alert a) {
@@ -306,9 +324,10 @@ public class MainActivity extends Activity implements Hub.Listener {
         summary.addView(note, below(8));
         LinearLayout stats = row(this);
         stats.setPadding(0, dp(12), 0, 0);
-        stat(stats, "近期预警", String.valueOf(list.size()));
-        stat(stats, "高风险", String.valueOf(high));
-        stat(stats, "最近时间", latest == null || time(latest).isEmpty() ? "—" : time(latest));
+        stat(stats, "全部预警", String.valueOf(list.size()));
+        stat(stats, "其中高风险", String.valueOf(high));
+        stat(stats, latest != null && !"今天".equals(dayTitle(latest.ts)) ? "最近一次（" + dayTitle(latest.ts) + "）" : "最近一次",
+                latest == null || time(latest).isEmpty() ? "—" : time(latest));
         summary.addView(new View(this), new LinearLayout.LayoutParams(-1, dp(16)));
         divide(summary);
         summary.addView(stats);
@@ -396,7 +415,7 @@ public class MainActivity extends Activity implements Hub.Listener {
         LinearLayout col = column(this);
         card.addView(col, flex());
         LinearLayout head = row(this);
-        head.addView(lines(label(this, title(a), MAIN, INK, MEDIUM), 1), flex());
+        head.addView(lines(label(this, cardTitle(a), MAIN, INK, MEDIUM), 1), flex());
         TextView time = label(this, time(a), TIME, INK3, NORMAL);
         time.setPadding(dp(8), 0, 0, 0);
         head.addView(time);
@@ -522,7 +541,8 @@ public class MainActivity extends Activity implements Hub.Listener {
 
         // ---------- 发生了什么 ----------
         List<String> qs = quotes(a.body);
-        String plain = stripQuotes(AlertCopy.named(AlertCopy.body(a.body), name));
+        // 原文摘录单独成块，正文只留「来自 xx：提到…」这句，避免同一句话出现两遍
+        String plain = AlertCopy.named(AlertCopy.body(stripQuotes(a.body).replace("： ", "：")), name).replaceAll("[：:]\\s*$", "");
         if (plain.length() > 0 || !qs.isEmpty() || (a.summary != null && a.summary.length() > 0)) {
             LinearLayout what = panel();
             what.addView(text("事件详情", SECTION, INK, true));

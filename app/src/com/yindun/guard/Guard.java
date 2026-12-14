@@ -548,6 +548,7 @@ public class Guard {
         boolean screenOff = Vibrate.screenOff(ctx);
 
         // ---------- 1. 推给界面（子女端会显示一张卡） ----------
+        if (callStartAt > 0 || callNumber != null) Stats.source("call", callNumber, "");
         EventBus.pushAlert(r.level, r.why, r.stage, r.score);
 
         // ---------- 2. 通知子女 ----------
@@ -618,9 +619,9 @@ public class Guard {
         // 这两句在没有网/服务器没起的时候是假的——推送早就失败了。
         // 演示时投影到大屏上，评委一问"女儿收到什么了"就穿帮。
         // 所以统一改成"正在叫"：这是我们真的在做的事，不是宣称已经完成的事。
-        if ("high".equals(r.level)) return "请勿按对方要求操作 · 正在通知女儿";
+        if ("high".equals(r.level)) return "请勿按对方要求操作 · 正在通知" + Notifier.who();
         if ("warn".equals(r.level)) {
-            return "请勿透露个人信息 · 正在通知女儿";
+            return "请勿透露个人信息 · 正在通知" + Notifier.who();
         }
         return "请勿透露家庭与财产信息";
     }

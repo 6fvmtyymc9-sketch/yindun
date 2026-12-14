@@ -388,6 +388,7 @@ public class NotiGuard extends NotificationListenerService {
                     });
 
                     // ---------- 推给子女端 ----------
+                    Stats.source("wechat", from, judgeBody);
                     EventBus.pushAlert(r.level, r.why, r.stage, r.score);
                     Notifier.alertChild(app, Notifier.K_WECHAT, r.level,
                             "妈妈微信收到可疑消息",

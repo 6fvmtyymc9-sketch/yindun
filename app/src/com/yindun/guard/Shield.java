@@ -227,14 +227,14 @@ public class Shield {
     private static String dialResultText(int r) {
         switch (r) {
             case Notifier.DIAL_SENT:
-                return "已拨出，等女儿接听";
+                return "已拨出，等" + Notifier.who() + "接听";
             case Notifier.DIAL_QUEUED:
                 // 她正通着骗子的电话，第三通拨不出去。挂断后 3 秒会自动补拨
-                return "挂断这通，就拨给女儿";
+                return "挂断这通，就拨给" + Notifier.who();
             case Notifier.DIAL_MANUAL:
-                return "请在拨号盘里拨给女儿";
+                return "请在拨号盘里拨给" + Notifier.who();
             default:
-                return "没拨出去，请手动打给女儿";
+                return "没拨出去，请手动打给" + Notifier.who();
         }
     }
 
@@ -246,11 +246,11 @@ public class Shield {
     private static String dialBarText(int r) {
         switch (r) {
             case Notifier.DIAL_SENT:
-                return "已拨出给女儿";
+                return "已拨出给" + Notifier.who();
             case Notifier.DIAL_QUEUED:
                 return "已排队，挂了这通就拨";
             case Notifier.DIAL_MANUAL:
-                return "请自己拨给女儿";
+                return "请自己拨给" + Notifier.who();
             default:
                 return "没拨出去";
         }
@@ -443,7 +443,7 @@ public class Shield {
             }
             long left = AUTO_DIAL_MS - (System.currentTimeMillis() - countStart);
             int sec = (int) Math.max(0, Math.ceil(left / 1000.0));
-            countTv.setText(sec + " 秒后自动呼叫女儿");
+            countTv.setText(sec + " 秒后自动呼叫" + Notifier.who());
             if (countBar != null) countBar.setScaleX(Math.max(0f, left / (float) AUTO_DIAL_MS));
             if (left > 0) handler.postDelayed(this, 100);
         }
@@ -489,7 +489,7 @@ public class Shield {
         // ---------- 唯一的实心按钮：打给女儿 ----------
         final Button btn = new Button(ctx);
         btn.setTag("dial");          // updateButtonText 靠这个 tag 认人
-        btn.setText("呼叫女儿");
+        btn.setText("呼叫" + Notifier.who());
         AlarmView.action(btn, true);
         root.addView(btn, new LinearLayout.LayoutParams(-1, dp(ctx, 60)));
         btn.setOnClickListener(new View.OnClickListener() {
@@ -516,7 +516,7 @@ public class Shield {
         bar.setPivotX(0);
         track.addView(bar, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(ctx, 6)));
         cd.addView(track, new LinearLayout.LayoutParams(0, dp(ctx, 6), 1f));
-        TextView cdTv = text(ctx, "6 秒后自动呼叫女儿", NOTE, CARD, false);
+        TextView cdTv = text(ctx, "6 秒后自动呼叫" + Notifier.who(), NOTE, CARD, false);
         LinearLayout.LayoutParams pCdTv = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         pCdTv.leftMargin = dp(ctx, 12);
         cd.addView(cdTv, pCdTv);
@@ -589,7 +589,7 @@ public class Shield {
                         // 和按钮上的"已挂断"自相矛盾），再复核一次话路。
                         if (countTv != null) {
                             countTv.setText(dialResult == Notifier.DIAL_QUEUED
-                                    ? "挂断了，正在拨给女儿"
+                                    ? "挂断了，正在拨给" + Notifier.who()
                                     : "挂断了，这通电话已结束");
                             if (countBar != null) countBar.setScaleX(0f);
                         }

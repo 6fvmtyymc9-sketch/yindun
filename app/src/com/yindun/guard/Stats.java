@@ -32,8 +32,23 @@ public class Stats {
         app = c.getApplicationContext();
     }
 
+    static Context ctx() { return app; }
+
     public static void alert(String level, String why) {
         if (app != null) alert(app, level, why);
+    }
+
+    // 下一条预警的来源（短信号码 / 微信联系人 / 来电号码 + 一句原文）。
+    // 由各入口在 pushAlert 前顺手登记，10 秒内被 alert() 取走，过期作废，避免张冠李戴。
+    private static String srcCh = "", srcFrom = "", srcText = "";
+    private static long srcAt = 0;
+
+    public static synchronized void source(String channel, String from, String text) {
+        srcCh = channel == null ? "" : channel;
+        srcFrom = from == null ? "" : from.trim();
+        String t = text == null ? "" : text.replaceAll("\\s+", " ").trim();
+        srcText = t.length() > 60 ? t.substring(0, 60) : t;
+        srcAt = System.currentTimeMillis();
     }
 
     public static void sms(Context c)   { bump(c, "sms"); }
@@ -53,7 +68,12 @@ public class Stats {
                 .putLong("last_at", now);
         try {
             JSONArray old = recent(prefs);
-            JSONArray next = new JSONArray().put(entry(level, reason, now));
+            JSONObject row = entry(level, reason, now);
+            if (now - srcAt < 10000L) {
+                row.put("ch", srcCh).put("from", srcFrom).put("text", srcText);
+                srcAt = 0;
+            }
+            JSONArray next = new JSONArray().put(row);
             for (int i = 0; i < old.length() && next.length() < 10; i++) {
                 if (old.optJSONObject(i) != null) next.put(old.optJSONObject(i));
             }

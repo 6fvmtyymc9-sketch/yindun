@@ -590,7 +590,7 @@ public class Acquaint {
             public void onClick(View v) {
                 Log.i(TAG, "通话复问：老人点了「认识」：" + number);
                 hide(false);
-                toast(ctx, "已记下。谈钱的事，等接完女儿电话再说");
+                toast(ctx, "已记下。谈钱的事，等接完" + Notifier.who() + "电话再说");
                 Notifier.pushInCallAnswer(ctx, true, number);
                 EventBus.pushAlert("watch", "通话满 5 分钟，老人说认识对方", "in_call_ask", 40);
             }
@@ -601,7 +601,7 @@ public class Acquaint {
             public void onClick(View v) {
                 Log.i(TAG, "通话复问：老人点了「不认识」：" + number);
                 hide(false);
-                toast(ctx, "好的，正在叫女儿打给您");
+                toast(ctx, "好的，正在叫" + Notifier.who() + "打给您");
                 Notifier.pushInCallAnswer(ctx, false, number);
                 EventBus.pushAlert("warn", "通话满 5 分钟，老人说不认识对方", "in_call_ask", 60);
                 // 她自己说不认识，还聊了 5 分钟——这是最该叫人的时候

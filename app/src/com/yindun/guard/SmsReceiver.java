@@ -169,6 +169,7 @@ public class SmsReceiver extends BroadcastReceiver {
 
         // 分数够高就当成一条预警推给子女端
         if (!"none".equals(r.level) && !"watch".equals(r.level)) {
+            Stats.source("sms", from, text);
             EventBus.pushAlert(r.level, r.why, r.stage, r.score);
 
             // 【2026-11-16 加】把这条记进对照表，等系统短信 App 发出通知时把它换掉。
@@ -196,7 +197,7 @@ public class SmsReceiver extends BroadcastReceiver {
             }
             Notifier.alertChild(ctx, codeInCall ? Notifier.K_CODE : Notifier.K_SMS, r.level,
                     childTitle,
-                    "来自 " + (from.length() == 0 ? "未知号码" : from) + "：" + r.why);
+                    "来自 " + (from.length() == 0 ? "未知号码" : from) + "：「" + quote(text) + "」 " + r.why);
         }
 
         // ---------- 5. 关键一步：通话中收到的验证码 ----------
@@ -648,5 +649,11 @@ public class SmsReceiver extends BroadcastReceiver {
 
         Matcher m = DIGITS.matcher(text);
         return m.find();
+    }
+
+    /** 给子女端看的短信原文摘录：压成一行、最多 40 字，书名号去掉免得和外层「」打架 */
+    private static String quote(String text) {
+        String t = text == null ? "" : text.replaceAll("\\s+", " ").replace("「", "").replace("」", "").trim();
+        return t.length() > 40 ? t.substring(0, 40) + "…" : t;
     }
 }

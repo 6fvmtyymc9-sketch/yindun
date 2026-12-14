@@ -769,6 +769,17 @@ public class MainActivity extends Activity {
             Notifier.setChildNumber(MainActivity.this, num);
         }
 
+        /** 紧急联系人的称呼：读 / 写 */
+        @JavascriptInterface
+        public String childName() {
+            return Notifier.childName(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setChildName(String name) {
+            Notifier.setChildName(MainActivity.this, name);
+        }
+
         /** 后端地址：读 / 写 */
         @JavascriptInterface
         public String backend() {
@@ -1028,7 +1039,16 @@ public class MainActivity extends Activity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            moveTaskToBack(true);   // 退到后台，不销毁
+            // 先让页面处理（关掉打开着的设置 / 详情面板），页面上没有可关的才退到后台
+            if (web != null) {
+                web.evaluateJavascript("window.onBack ? window.onBack() : false", new android.webkit.ValueCallback<String>() {
+                    @Override public void onReceiveValue(String v) {
+                        if (!"true".equals(v)) moveTaskToBack(true);   // 退到后台，不销毁
+                    }
+                });
+            } else {
+                moveTaskToBack(true);
+            }
             return true;
         }
         return super.onKeyDown(keyCode, event);

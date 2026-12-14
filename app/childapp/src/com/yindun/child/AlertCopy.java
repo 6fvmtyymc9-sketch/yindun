@@ -9,8 +9,43 @@ final class AlertCopy {
         return title;
     }
 
+    private static final String[][] KINDS = {
+            {"公安|警察|检察|法院|洗钱|安全账户|通缉|配合调查|冻结", "冒充公检法"},
+            {"客服|退款|理赔|快递|订单|质量问题", "冒充客服退款"},
+            {"医保|社保|养老金|补贴|卫健委", "冒充医保社保"},
+            {"投资|收益|理财|回报|带单|内幕", "虚假投资理财"},
+            {"换号|新号|我是你儿子|我是你女儿|出事了|急用钱", "冒充亲人"},
+            {"刷单|返利|佣金|兼职", "刷单返利"},
+            {"验证码|贷款|征信|额度", "贷款征信诈骗"},
+    };
+
+    /** 按原因和正文里的关键词归到一类骗局，认不出来返回空串 */
+    static String kind(String... parts) {
+        StringBuilder all = new StringBuilder();
+        for (String p : parts) if (p != null) all.append(p).append(' ');
+        for (String[] k : KINDS) {
+            if (java.util.regex.Pattern.compile(k[0]).matcher(all).find()) return k[1];
+        }
+        return "";
+    }
+
+    /** 「妈妈收到可疑短信」→「妈妈收到可疑短信（疑似冒充公检法）」；详情页会把括号拆成副标题 */
+    static String titled(String title, String kind) {
+        if (kind.isEmpty() || title == null || title.contains("（")) return title;
+        return title + "（疑似" + kind + "）";
+    }
+
+    /** 正文里带了原文摘录（「…」）就只给原文，关键词留到详情页 */
+    static String quoted(String body) {
+        if (body == null) return "";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(来自 ?[^：:]*[：:])\\s*「([^」]+)」").matcher(body);
+        return m.find() ? m.group(1) + "“" + m.group(2) + "”" : "";
+    }
+
     static String body(String body) {
         if (body == null) return "";
+        String q = quoted(body);
+        if (!q.isEmpty()) return q;
         if (body.startsWith("AI 复核判定为可疑：")) {
             return "复核发现可疑内容：" + body.substring("AI 复核判定为可疑：".length());
         }
@@ -36,8 +71,8 @@ final class AlertCopy {
         }
         if (words.isEmpty()) return s;
         StringBuilder b = new StringBuilder("提到");
-        for (String w : words) b.append('“').append(w).append('”');
-        b.append("等骗子常用说法");
+        for (int i = 0; i < words.size(); i++) b.append(i == 0 ? "" : "、").append('“').append(words.get(i)).append('”');
+        b.append(words.size() >= 3 ? "等说法" : "");
         return s.substring(0, first) + b + s.substring(last);
     }
 

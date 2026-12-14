@@ -523,6 +523,24 @@ public class Notifier {
                 .getString("role", "elder"));
     }
 
+    /** 老人怎么称呼紧急联系人（女儿 / 儿子 / 家人…），界面文案统一从这里取 */
+    public static String childName(Context ctx) {
+        String v = ctx.getSharedPreferences(SP, Context.MODE_PRIVATE).getString("child_name", "");
+        return v == null || v.trim().isEmpty() ? "女儿" : v.trim();
+    }
+
+    /** 没有 Context 的地方（静态文案）用这个 */
+    public static String who() {
+        Context c = Stats.ctx();
+        return c == null ? "女儿" : childName(c);
+    }
+
+    public static void setChildName(Context ctx, String name) {
+        String v = name == null ? "" : name.trim();
+        if (v.length() > 4) v = v.substring(0, 4);
+        ctx.getSharedPreferences(SP, Context.MODE_PRIVATE).edit().putString("child_name", v).apply();
+    }
+
     public static String getChildNumber(Context ctx) {
         return ctx.getSharedPreferences(SP, Context.MODE_PRIVATE).getString("child_number", "");
     }

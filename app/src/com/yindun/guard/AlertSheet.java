@@ -219,7 +219,7 @@ public class AlertSheet {
 
         // ---------- 按钮 ----------
         LinearLayout btns = row(ctx);
-        TextView call = primary(ctx, "打给女儿", true);
+        TextView call = primary(ctx, "打给" + Notifier.who(), true);
         TextView ok = secondary(ctx, "我已知晓");
         btns.addView(call, new LinearLayout.LayoutParams(0, dp(ctx, 56), 3f));
         LinearLayout.LayoutParams pOk = new LinearLayout.LayoutParams(0, dp(ctx, 56), 2f);
@@ -242,7 +242,7 @@ public class AlertSheet {
             }
         });
 
-        TextView foot = tv(ctx, pushed ? "已同步通知您的女儿" : "未能通知女儿，请主动与她联系",
+        TextView foot = tv(ctx, pushed ? "已同步通知您的" + Notifier.who() : "未能通知" + Notifier.who() + "，请主动联系",
                 NOTE, pushed ? OK : INK3, pushed);
         foot.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams pf = new LinearLayout.LayoutParams(-1, -2);
